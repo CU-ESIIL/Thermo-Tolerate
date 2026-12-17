@@ -1,0 +1,714 @@
+% Options for packages loaded elsewhere
+% Options for packages loaded elsewhere
+\PassOptionsToPackage{unicode}{hyperref}
+\PassOptionsToPackage{hyphens}{url}
+\PassOptionsToPackage{dvipsnames,svgnames,x11names}{xcolor}
+%
+\documentclass[
+  letterpaper,
+  DIV=11,
+  numbers=noendperiod]{scrartcl}
+\usepackage{xcolor}
+\usepackage{amsmath,amssymb}
+\setcounter{secnumdepth}{-\maxdimen} % remove section numbering
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{textcomp} % provide euro and other symbols
+\else % if luatex or xetex
+  \usepackage{unicode-math} % this also loads fontspec
+  \defaultfontfeatures{Scale=MatchLowercase}
+  \defaultfontfeatures[\rmfamily]{Ligatures=TeX,Scale=1}
+\fi
+\usepackage{lmodern}
+\ifPDFTeX\else
+  % xetex/luatex font selection
+\fi
+% Use upquote if available, for straight quotes in verbatim environments
+\IfFileExists{upquote.sty}{\usepackage{upquote}}{}
+\IfFileExists{microtype.sty}{% use microtype if available
+  \usepackage[]{microtype}
+  \UseMicrotypeSet[protrusion]{basicmath} % disable protrusion for tt fonts
+}{}
+\makeatletter
+\@ifundefined{KOMAClassName}{% if non-KOMA class
+  \IfFileExists{parskip.sty}{%
+    \usepackage{parskip}
+  }{% else
+    \setlength{\parindent}{0pt}
+    \setlength{\parskip}{6pt plus 2pt minus 1pt}}
+}{% if KOMA class
+  \KOMAoptions{parskip=half}}
+\makeatother
+% Make \paragraph and \subparagraph free-standing
+\makeatletter
+\ifx\paragraph\undefined\else
+  \let\oldparagraph\paragraph
+  \renewcommand{\paragraph}{
+    \@ifstar
+      \xxxParagraphStar
+      \xxxParagraphNoStar
+  }
+  \newcommand{\xxxParagraphStar}[1]{\oldparagraph*{#1}\mbox{}}
+  \newcommand{\xxxParagraphNoStar}[1]{\oldparagraph{#1}\mbox{}}
+\fi
+\ifx\subparagraph\undefined\else
+  \let\oldsubparagraph\subparagraph
+  \renewcommand{\subparagraph}{
+    \@ifstar
+      \xxxSubParagraphStar
+      \xxxSubParagraphNoStar
+  }
+  \newcommand{\xxxSubParagraphStar}[1]{\oldsubparagraph*{#1}\mbox{}}
+  \newcommand{\xxxSubParagraphNoStar}[1]{\oldsubparagraph{#1}\mbox{}}
+\fi
+\makeatother
+
+\usepackage{color}
+\usepackage{fancyvrb}
+\newcommand{\VerbBar}{|}
+\newcommand{\VERB}{\Verb[commandchars=\\\{\}]}
+\DefineVerbatimEnvironment{Highlighting}{Verbatim}{commandchars=\\\{\}}
+% Add ',fontsize=\small' for more characters per line
+\usepackage{framed}
+\definecolor{shadecolor}{RGB}{241,243,245}
+\newenvironment{Shaded}{\begin{snugshade}}{\end{snugshade}}
+\newcommand{\AlertTok}[1]{\textcolor[rgb]{0.68,0.00,0.00}{#1}}
+\newcommand{\AnnotationTok}[1]{\textcolor[rgb]{0.37,0.37,0.37}{#1}}
+\newcommand{\AttributeTok}[1]{\textcolor[rgb]{0.40,0.45,0.13}{#1}}
+\newcommand{\BaseNTok}[1]{\textcolor[rgb]{0.68,0.00,0.00}{#1}}
+\newcommand{\BuiltInTok}[1]{\textcolor[rgb]{0.00,0.23,0.31}{#1}}
+\newcommand{\CharTok}[1]{\textcolor[rgb]{0.13,0.47,0.30}{#1}}
+\newcommand{\CommentTok}[1]{\textcolor[rgb]{0.37,0.37,0.37}{#1}}
+\newcommand{\CommentVarTok}[1]{\textcolor[rgb]{0.37,0.37,0.37}{\textit{#1}}}
+\newcommand{\ConstantTok}[1]{\textcolor[rgb]{0.56,0.35,0.01}{#1}}
+\newcommand{\ControlFlowTok}[1]{\textcolor[rgb]{0.00,0.23,0.31}{\textbf{#1}}}
+\newcommand{\DataTypeTok}[1]{\textcolor[rgb]{0.68,0.00,0.00}{#1}}
+\newcommand{\DecValTok}[1]{\textcolor[rgb]{0.68,0.00,0.00}{#1}}
+\newcommand{\DocumentationTok}[1]{\textcolor[rgb]{0.37,0.37,0.37}{\textit{#1}}}
+\newcommand{\ErrorTok}[1]{\textcolor[rgb]{0.68,0.00,0.00}{#1}}
+\newcommand{\ExtensionTok}[1]{\textcolor[rgb]{0.00,0.23,0.31}{#1}}
+\newcommand{\FloatTok}[1]{\textcolor[rgb]{0.68,0.00,0.00}{#1}}
+\newcommand{\FunctionTok}[1]{\textcolor[rgb]{0.28,0.35,0.67}{#1}}
+\newcommand{\ImportTok}[1]{\textcolor[rgb]{0.00,0.46,0.62}{#1}}
+\newcommand{\InformationTok}[1]{\textcolor[rgb]{0.37,0.37,0.37}{#1}}
+\newcommand{\KeywordTok}[1]{\textcolor[rgb]{0.00,0.23,0.31}{\textbf{#1}}}
+\newcommand{\NormalTok}[1]{\textcolor[rgb]{0.00,0.23,0.31}{#1}}
+\newcommand{\OperatorTok}[1]{\textcolor[rgb]{0.37,0.37,0.37}{#1}}
+\newcommand{\OtherTok}[1]{\textcolor[rgb]{0.00,0.23,0.31}{#1}}
+\newcommand{\PreprocessorTok}[1]{\textcolor[rgb]{0.68,0.00,0.00}{#1}}
+\newcommand{\RegionMarkerTok}[1]{\textcolor[rgb]{0.00,0.23,0.31}{#1}}
+\newcommand{\SpecialCharTok}[1]{\textcolor[rgb]{0.37,0.37,0.37}{#1}}
+\newcommand{\SpecialStringTok}[1]{\textcolor[rgb]{0.13,0.47,0.30}{#1}}
+\newcommand{\StringTok}[1]{\textcolor[rgb]{0.13,0.47,0.30}{#1}}
+\newcommand{\VariableTok}[1]{\textcolor[rgb]{0.07,0.07,0.07}{#1}}
+\newcommand{\VerbatimStringTok}[1]{\textcolor[rgb]{0.13,0.47,0.30}{#1}}
+\newcommand{\WarningTok}[1]{\textcolor[rgb]{0.37,0.37,0.37}{\textit{#1}}}
+
+\usepackage{longtable,booktabs,array}
+\newcounter{none} % for unnumbered tables
+\usepackage{calc} % for calculating minipage widths
+% Correct order of tables after \paragraph or \subparagraph
+\usepackage{etoolbox}
+\makeatletter
+\patchcmd\longtable{\par}{\if@noskipsec\mbox{}\fi\par}{}{}
+\makeatother
+% Allow footnotes in longtable head/foot
+\IfFileExists{footnotehyper.sty}{\usepackage{footnotehyper}}{\usepackage{footnote}}
+\makesavenoteenv{longtable}
+\usepackage{graphicx}
+\makeatletter
+\newsavebox\pandoc@box
+\newcommand*\pandocbounded[1]{% scales image to fit in text height/width
+  \sbox\pandoc@box{#1}%
+  \Gscale@div\@tempa{\textheight}{\dimexpr\ht\pandoc@box+\dp\pandoc@box\relax}%
+  \Gscale@div\@tempb{\linewidth}{\wd\pandoc@box}%
+  \ifdim\@tempb\p@<\@tempa\p@\let\@tempa\@tempb\fi% select the smaller of both
+  \ifdim\@tempa\p@<\p@\scalebox{\@tempa}{\usebox\pandoc@box}%
+  \else\usebox{\pandoc@box}%
+  \fi%
+}
+% Set default figure placement to htbp
+\def\fps@figure{htbp}
+\makeatother
+
+
+% definitions for citeproc citations
+\NewDocumentCommand\citeproctext{}{}
+\NewDocumentCommand\citeproc{mm}{%
+  \begingroup\def\citeproctext{#2}\cite{#1}\endgroup}
+\makeatletter
+ % allow citations to break across lines
+ \let\@cite@ofmt\@firstofone
+ % avoid brackets around text for \cite:
+ \def\@biblabel#1{}
+ \def\@cite#1#2{{#1\if@tempswa , #2\fi}}
+\makeatother
+\newlength{\cslhangindent}
+\setlength{\cslhangindent}{1.5em}
+\newlength{\csllabelwidth}
+\setlength{\csllabelwidth}{3em}
+\newenvironment{CSLReferences}[2] % #1 hanging-indent, #2 entry-spacing
+ {\begin{list}{}{%
+  \setlength{\itemindent}{0pt}
+  \setlength{\leftmargin}{0pt}
+  \setlength{\parsep}{0pt}
+  % turn on hanging indent if param 1 is 1
+  \ifodd #1
+   \setlength{\leftmargin}{\cslhangindent}
+   \setlength{\itemindent}{-1\cslhangindent}
+  \fi
+  % set entry spacing
+  \setlength{\itemsep}{#2\baselineskip}}}
+ {\end{list}}
+\usepackage{calc}
+\newcommand{\CSLBlock}[1]{\hfill\break\parbox[t]{\linewidth}{\strut\ignorespaces#1\strut}}
+\newcommand{\CSLLeftMargin}[1]{\parbox[t]{\csllabelwidth}{\strut#1\strut}}
+\newcommand{\CSLRightInline}[1]{\parbox[t]{\linewidth - \csllabelwidth}{\strut#1\strut}}
+\newcommand{\CSLIndent}[1]{\hspace{\cslhangindent}#1}
+
+
+
+\setlength{\emergencystretch}{3em} % prevent overfull lines
+
+\providecommand{\tightlist}{%
+  \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+
+
+
+ 
+
+
+\usepackage{float}
+\usepackage{tabularray}
+\usepackage[normalem]{ulem}
+\usepackage{graphicx}
+\usepackage{rotating}
+\UseTblrLibrary{siunitx}
+\NewTableCommand{\tinytableDefineColor}[3]{\definecolor{#1}{#2}{#3}}
+\newcommand{\tinytableTabularrayUnderline}[1]{\underline{#1}}
+\newcommand{\tinytableTabularrayStrikeout}[1]{\sout{#1}}
+\KOMAoption{captions}{tableheading}
+\makeatletter
+\@ifpackageloaded{caption}{}{\usepackage{caption}}
+\AtBeginDocument{%
+\ifdefined\contentsname
+  \renewcommand*\contentsname{Table of contents}
+\else
+  \newcommand\contentsname{Table of contents}
+\fi
+\ifdefined\listfigurename
+  \renewcommand*\listfigurename{List of Figures}
+\else
+  \newcommand\listfigurename{List of Figures}
+\fi
+\ifdefined\listtablename
+  \renewcommand*\listtablename{List of Tables}
+\else
+  \newcommand\listtablename{List of Tables}
+\fi
+\ifdefined\figurename
+  \renewcommand*\figurename{Figure}
+\else
+  \newcommand\figurename{Figure}
+\fi
+\ifdefined\tablename
+  \renewcommand*\tablename{Table}
+\else
+  \newcommand\tablename{Table}
+\fi
+}
+\@ifpackageloaded{float}{}{\usepackage{float}}
+\floatstyle{ruled}
+\@ifundefined{c@chapter}{\newfloat{codelisting}{h}{lop}}{\newfloat{codelisting}{h}{lop}[chapter]}
+\floatname{codelisting}{Listing}
+\newcommand*\listoflistings{\listof{codelisting}{List of Listings}}
+\makeatother
+\makeatletter
+\makeatother
+\makeatletter
+\@ifpackageloaded{caption}{}{\usepackage{caption}}
+\@ifpackageloaded{subcaption}{}{\usepackage{subcaption}}
+\makeatother
+\usepackage{bookmark}
+\IfFileExists{xurl.sty}{\usepackage{xurl}}{} % add URL line breaks if available
+\urlstyle{same}
+\hypersetup{
+  pdftitle={Aphid TLS},
+  colorlinks=true,
+  linkcolor={blue},
+  filecolor={Maroon},
+  citecolor={Blue},
+  urlcolor={Blue},
+  pdfcreator={LaTeX via pandoc}}
+
+
+\title{Aphid TLS}
+\author{}
+\date{}
+\begin{document}
+\maketitle
+
+
+\section{bayesTLS}\label{bayestls}
+
+\subsection{Cereal Aphid TLS}\label{cereal-aphid-tls}
+
+In their recent preprint, Noble et al. (n.d.) used time to death data
+from Li et al. (2023) to construct Bayesian thermal tolerance landscapes
+using the \texttt{bayesTLS} package. Conveniently, the three species in
+the paper (\emph{Metopolophium dirhodum}, \emph{Sitobion avenae} and
+\emph{Rhopalosiphum padi}) are the same three species we extracted
+abundnace data for from 15 sites in the Rothamsted insect survey
+(\texttt{rothamsted\_data\_readin.qmd}). For future use, we replicate
+their analysis (found at
+\url{https://daniel1noble.github.io/bayesTLS/\#sec-aphids}) here.
+
+\subsection{Data Read-in}\label{data-read-in}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\#their package includes the data we need {-} how convenient!}
+\FunctionTok{data}\NormalTok{(aphid\_tdt)}
+
+\NormalTok{aphid\_raw }\OtherTok{\textless{}{-}}\NormalTok{ aphid\_tdt }\SpecialCharTok{|\textgreater{}}
+\NormalTok{  dplyr}\SpecialCharTok{::}\FunctionTok{filter}\NormalTok{(branch }\SpecialCharTok{==} \StringTok{"heat"}\NormalTok{) }\SpecialCharTok{|\textgreater{}}
+\NormalTok{  dplyr}\SpecialCharTok{::}\FunctionTok{mutate}\NormalTok{(}\AttributeTok{species =} \FunctionTok{droplevels}\NormalTok{(species))}
+
+\NormalTok{aphid\_std }\OtherTok{\textless{}{-}} \FunctionTok{standardize\_data}\NormalTok{(aphid\_raw, }\AttributeTok{temp =} \StringTok{"temp"}\NormalTok{, }\AttributeTok{duration =} \StringTok{"duration\_min"}\NormalTok{,}
+                              \AttributeTok{n\_total =} \StringTok{"n\_total"}\NormalTok{, }\AttributeTok{n\_surv =} \StringTok{"n\_surv"}\NormalTok{,}
+                              \AttributeTok{duration\_unit =} \StringTok{"minutes"}\NormalTok{)   }\CommentTok{\# keeps \textasciigrave{}species\textasciigrave{}}
+\FunctionTok{str}\NormalTok{(aphid\_std)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+tibble [1,314 x 12] (S3: tbl_df/tbl/data.frame)
+ $ species     : Factor w/ 3 levels "M_dirhodum","S_avenae",..: 1 1 1 1 1 1 1 1 1 1 ...
+ $ age         : Factor w/ 3 levels "2","6","12": 1 1 1 1 1 1 1 1 1 1 ...
+ $ branch      : Factor w/ 2 levels "heat","cold": 1 1 1 1 1 1 1 1 1 1 ...
+ $ temp        : num [1:1314] 40 40 40 40 40 40 40 40 40 40 ...
+ $ duration_min: num [1:1314] 2 2 2 4 4 4 6 6 6 8 ...
+ $ n_total     : int [1:1314] 10 10 10 10 10 14 8 10 11 10 ...
+ $ n_surv      : num [1:1314] 10 10 10 9 8 8 5 6 2 4 ...
+ $ duration    : num [1:1314] 2 2 2 4 4 4 6 6 6 8 ...
+ $ logd        : num [1:1314] 0.301 0.301 0.301 0.602 0.602 ...
+ $ n_dead      : num [1:1314] 0 0 0 1 2 6 3 4 9 6 ...
+ $ survival    : num [1:1314] 1 1 1 0.9 0.8 ...
+ $ temp_c      : num [1:1314] 3.12 3.12 3.12 3.12 3.12 ...
+ - attr(*, "tdt_meta")=List of 6
+  ..$ temp_mean     : num 36.9
+  ..$ duration_unit : chr "minutes"
+  ..$ random_effects: NULL
+  ..$ response_type : chr "count"
+  ..$ response_var  : NULL
+  ..$ proportion_eps: NULL
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\#rothamsted survival data}
+\NormalTok{rothamsted\_data }\OtherTok{\textless{}{-}} \FunctionTok{read.csv}\NormalTok{(here}\SpecialCharTok{::}\FunctionTok{here}\NormalTok{(}\StringTok{"data"}\NormalTok{,}\StringTok{"rothamsted\_data.csv"}\NormalTok{))}\SpecialCharTok{\%\textgreater{}\%}
+  \FunctionTok{mutate}\NormalTok{(}\AttributeTok{Date =} \FunctionTok{as.Date}\NormalTok{(Date,}\AttributeTok{format=}\StringTok{"\%Y{-}\%m{-}\%d"}\NormalTok{))}\SpecialCharTok{\%\textgreater{}\%}
+  \FunctionTok{mutate}\NormalTok{(}\AttributeTok{year =} \FunctionTok{year}\NormalTok{(Date))}\SpecialCharTok{\%\textgreater{}\%}
+  \FunctionTok{mutate}\NormalTok{(}\AttributeTok{month =} \FunctionTok{month}\NormalTok{(Date))}\SpecialCharTok{\%\textgreater{}\%}
+  \FunctionTok{mutate}\NormalTok{(}\AttributeTok{log\_counts =} \FunctionTok{log}\NormalTok{(Total}\SpecialCharTok{+}\DecValTok{1}\NormalTok{))}\SpecialCharTok{\%\textgreater{}\%}
+  \FunctionTok{group\_by}\NormalTok{(year,Trap)}\SpecialCharTok{\%\textgreater{}\%}
+  \FunctionTok{ungroup}\NormalTok{()}
+\end{Highlighting}
+\end{Shaded}
+
+\subsection{Construct 4PL TLS Model,
+heat}\label{construct-4pl-tls-model-heat}
+
+We use the Noble et al.~code here to construct a 4PL TLS model. Note
+that
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\# Species effects on z and CTmax with a temperature}
+\CommentTok{\# slope on k, but we constrain the asymptotes to be constant (up = \textasciitilde{} 1, low = \textasciitilde{} 1).}
+\CommentTok{\# Letting up/low vary by species x temperature overfits here and there is littl evidence up }
+\CommentTok{\# and low vary dramatically with temperature.}
+\NormalTok{f\_ctmax }\OtherTok{\textless{}{-}} \ErrorTok{\textasciitilde{}} \DecValTok{0} \SpecialCharTok{+}\NormalTok{ species }\SpecialCharTok{*}\NormalTok{ age}
+\NormalTok{f\_z     }\OtherTok{\textless{}{-}} \ErrorTok{\textasciitilde{}} \DecValTok{0} \SpecialCharTok{+}\NormalTok{ species }\SpecialCharTok{*}\NormalTok{ age}
+\NormalTok{f\_k     }\OtherTok{\textless{}{-}} \ErrorTok{\textasciitilde{}} \DecValTok{0} \SpecialCharTok{+}\NormalTok{ species }\SpecialCharTok{*}\NormalTok{ age   }\CommentTok{\# constant in temperature, separate per species × age}
+\NormalTok{f\_up    }\OtherTok{\textless{}{-}} \ErrorTok{\textasciitilde{}} \DecValTok{1}                   \CommentTok{\# constant asymptotes (closest to llogis\textquotesingle{}s fixed 0/1)}
+\NormalTok{f\_low   }\OtherTok{\textless{}{-}} \ErrorTok{\textasciitilde{}} \DecValTok{1}
+
+\NormalTok{priors\_age }\OtherTok{\textless{}{-}} \FunctionTok{make\_4pl\_priors}\NormalTok{(aphid\_std, }\AttributeTok{ctmax =}\NormalTok{ f\_ctmax, }\AttributeTok{z =}\NormalTok{ f\_z,}
+                              \AttributeTok{k =}\NormalTok{ f\_k, }\AttributeTok{up =}\NormalTok{ f\_up, }\AttributeTok{low =}\NormalTok{ f\_low)}
+
+
+
+\NormalTok{sp  }\OtherTok{\textless{}{-}} \FunctionTok{c}\NormalTok{(}\StringTok{"speciesM\_dirhodum"}\NormalTok{, }\StringTok{"speciesR\_padi"}\NormalTok{, }\StringTok{"speciesS\_avenae"}\NormalTok{)}
+\NormalTok{dev }\OtherTok{\textless{}{-}} \FunctionTok{c}\NormalTok{(}\StringTok{"age6"}\NormalTok{, }\StringTok{"age12"}\NormalTok{,}
+         \StringTok{"speciesR\_padi:age6"}\NormalTok{,   }\StringTok{"speciesR\_padi:age12"}\NormalTok{,}
+         \StringTok{"speciesS\_avenae:age6"}\NormalTok{, }\StringTok{"speciesS\_avenae:age12"}\NormalTok{)}
+
+\NormalTok{p\_final }\OtherTok{\textless{}{-}}\NormalTok{ priors\_age[}\SpecialCharTok{!}\NormalTok{priors\_age}\SpecialCharTok{$}\NormalTok{nlpar }\SpecialCharTok{\%in\%} \FunctionTok{c}\NormalTok{(}\StringTok{"CTmaxdev"}\NormalTok{, }\StringTok{"logz"}\NormalTok{), ] }\SpecialCharTok{+}
+  \FunctionTok{prior}\NormalTok{(}\FunctionTok{normal}\NormalTok{(}\DecValTok{0}\NormalTok{, }\DecValTok{2}\NormalTok{), }\AttributeTok{class =} \StringTok{"b"}\NormalTok{, }\AttributeTok{nlpar =} \StringTok{"CTmaxdev"}\NormalTok{) }\SpecialCharTok{+}
+  \FunctionTok{do.call}\NormalTok{(c, }\FunctionTok{lapply}\NormalTok{(dev, \textbackslash{}(cf) }\FunctionTok{set\_prior}\NormalTok{(}\StringTok{"normal(0, 1)"}\NormalTok{, }\AttributeTok{class =} \StringTok{"b"}\NormalTok{,}
+                                         \AttributeTok{nlpar =} \StringTok{"CTmaxdev"}\NormalTok{, }\AttributeTok{coef =}\NormalTok{ cf))) }\SpecialCharTok{+}
+  \FunctionTok{do.call}\NormalTok{(c, }\FunctionTok{lapply}\NormalTok{(sp,  \textbackslash{}(cf) }\FunctionTok{set\_prior}\NormalTok{(}\StringTok{"normal(1.39, 0.5)"}\NormalTok{, }\AttributeTok{class =} \StringTok{"b"}\NormalTok{,}
+                                         \AttributeTok{nlpar =} \StringTok{"logz"}\NormalTok{, }\AttributeTok{coef =}\NormalTok{ cf))) }\SpecialCharTok{+}
+  \FunctionTok{prior}\NormalTok{(}\FunctionTok{normal}\NormalTok{(}\DecValTok{0}\NormalTok{, }\FloatTok{0.5}\NormalTok{), }\AttributeTok{class =} \StringTok{"b"}\NormalTok{, }\AttributeTok{nlpar =} \StringTok{"logz"}\NormalTok{)}
+
+\NormalTok{wf\_aphid\_k }\OtherTok{\textless{}{-}} \FunctionTok{fit\_4pl}\NormalTok{(aphid\_std,}
+                      \AttributeTok{ctmax =}\NormalTok{ f\_ctmax, }\AttributeTok{z =}\NormalTok{ f\_z, }\AttributeTok{k =}\NormalTok{ f\_k, }\AttributeTok{up =}\NormalTok{ f\_up, }\AttributeTok{low =}\NormalTok{ f\_low,}
+                      \AttributeTok{prior =}\NormalTok{ p\_final, }\AttributeTok{t\_ref =} \DecValTok{60}\NormalTok{,}
+                      \AttributeTok{silent =} \DecValTok{2}\NormalTok{, }\AttributeTok{refresh =} \DecValTok{0}\NormalTok{, }\AttributeTok{backend =} \StringTok{"rstan"}\NormalTok{,}
+                      \AttributeTok{file\_refit =} \StringTok{"on\_change"}\NormalTok{,}
+                      \AttributeTok{file =}\NormalTok{ here}\SpecialCharTok{::}\FunctionTok{here}\NormalTok{(}\StringTok{"data"}\NormalTok{, }\StringTok{"aphid\_species\_age\_kconst"}\NormalTok{))}
+\end{Highlighting}
+\end{Shaded}
+
+\subsection{Per-species TDT
+parameters}\label{per-species-tdt-parameters}
+
+We can extract canonical TDT parameters for each species.
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\CommentTok{\#|echo: false}
+\CommentTok{\#|warning: false}
+
+\NormalTok{aphid\_tls }\OtherTok{\textless{}{-}} \FunctionTok{tls}\NormalTok{(wf\_aphid\_k, }\AttributeTok{by =} \FunctionTok{c}\NormalTok{(}\StringTok{"species"}\NormalTok{,}\StringTok{"age"}\NormalTok{), }\AttributeTok{lethal =} \ConstantTok{TRUE}\NormalTok{)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+`t_ref` not provided; defaulting to the model fit's reference exposure: 60 min (1 hour). Pass `t_ref` explicitly to read CTmax at a different reference.
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{aphid\_est }\OtherTok{\textless{}{-}} \FunctionTok{get\_tls\_est}\NormalTok{(aphid\_tls)}
+
+\CommentTok{\# One row per species: median [95\% CI] for each quantity.}
+\NormalTok{aphid\_tls\_tbl }\OtherTok{\textless{}{-}}\NormalTok{ aphid\_est }\SpecialCharTok{|\textgreater{}}
+\NormalTok{  dplyr}\SpecialCharTok{::}\FunctionTok{mutate}\NormalTok{(}
+    \AttributeTok{value    =} \FunctionTok{format\_interval}\NormalTok{(median, lower, upper, }\AttributeTok{digits =} \DecValTok{1}\NormalTok{),}
+    \AttributeTok{quantity =} \FunctionTok{factor}\NormalTok{(quantity, }\AttributeTok{levels =} \FunctionTok{c}\NormalTok{(}\StringTok{"z"}\NormalTok{, }\StringTok{"CTmax"}\NormalTok{, }\StringTok{"Tcrit"}\NormalTok{),}
+                      \AttributeTok{labels =} \FunctionTok{c}\NormalTok{(}\StringTok{"z (°C)"}\NormalTok{, }\StringTok{"CTmax 1h (°C)"}\NormalTok{, }\StringTok{"Tcrit (°C)"}\NormalTok{)),}
+    \AttributeTok{species  =}\NormalTok{ dplyr}\SpecialCharTok{::}\FunctionTok{recode}\NormalTok{(species, }\AttributeTok{M\_dirhodum =} \StringTok{"M. dirhodum"}\NormalTok{,}
+                             \AttributeTok{R\_padi =} \StringTok{"R. padi"}\NormalTok{, }\AttributeTok{S\_avenae =} \StringTok{"S. avenae"}\NormalTok{)) }\SpecialCharTok{|\textgreater{}}
+\NormalTok{  dplyr}\SpecialCharTok{::}\FunctionTok{select}\NormalTok{(species, quantity, value) }\SpecialCharTok{|\textgreater{}}
+\NormalTok{  tidyr}\SpecialCharTok{::}\FunctionTok{pivot\_wider}\NormalTok{(}\AttributeTok{names\_from =}\NormalTok{ quantity, }\AttributeTok{values\_from =}\NormalTok{ value) }\SpecialCharTok{|\textgreater{}}
+\NormalTok{  dplyr}\SpecialCharTok{::}\FunctionTok{rename}\NormalTok{(}\AttributeTok{Species =}\NormalTok{ species)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{verbatim}
+Warning: Values from `value` are not uniquely identified; output will contain list-cols.
+* Use `values_fn = list` to suppress this warning.
+* Use `values_fn = {summary_fun}` to summarise duplicates.
+* Use the following dplyr code to identify duplicates.
+  {data} |>
+  dplyr::summarise(n = dplyr::n(), .by = c(species, quantity)) |>
+  dplyr::filter(n > 1L)
+\end{verbatim}
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{tinytable}\SpecialCharTok{::}\FunctionTok{tt}\NormalTok{(aphid\_tls\_tbl)}
+\end{Highlighting}
+\end{Shaded}
+
+\begin{table}
+\centering
+\begin{tblr}[         %% tabularray outer open
+]                     %% tabularray outer close
+{                     %% tabularray inner open
+colspec={Q[]Q[]Q[]Q[]},
+hline{2}={1-4}{solid, black, 0.05em},
+hline{1}={1-4}{solid, black, 0.08em},
+hline{5}={1-4}{solid, black, 0.08em},
+}                     %% tabularray inner close
+Species & z (°C) & CTmax 1h (°C) & Tcrit (°C) \\
+M. dirhodum & 4.7 [4.5, 4.9], 4.5 [4.4, 4.8], 3.9 [3.8, 4.1] & 35.2 [35.1, 35.3], 35.3 [35.2, 35.4], 36 [35.9, 36.1] & 23.5 [21.1, 25.8], 23.9 [21.6, 26.2], 26.2 [24.2, 28.1] \\
+R. padi & 3.3 [3.1, 3.4], 3.6 [3.4, 3.8], 3.7 [3.5, 4] & 36.7 [36.6, 36.8], 37.1 [37, 37.2]  , 36.7 [36.6, 36.9] & 28.4 [26.8, 30.1], 28.1 [26.2, 29.9], 27.4 [25.4, 29.4] \\
+S. avenae & 4 [3.8, 4.3]  , 3.5 [3.3, 3.6], 3.1 [3, 3.3] & 36 [35.9, 36.2]  , 36.5 [36.4, 36.6], 36.5 [36.4, 36.6] & 26 [23.8, 28]    , 27.9 [26.2, 29.6], 28.7 [27.1, 30.3] \\
+\end{tblr}
+\end{table}
+
+\subsection{Thermal Tolerance
+Landscapes}\label{thermal-tolerance-landscapes}
+
+We can plot the survival curves across experimental temperatures
+
+\pandocbounded{\includegraphics[keepaspectratio]{aphid_TLS_files/figure-pdf/unnamed-chunk-5-1.pdf}}
+
+\subsection{Moving forward to predicting injury and
+survival}\label{moving-forward-to-predicting-injury-and-survival}
+
+Refer to the
+\href{https://daniel1noble.github.io/bayesTLS/\#sec-aphids}{vignette} to
+see how they predict survival over temperature traces. We would be able
+to accomplish something similar with microclimates/measured
+temperatures. Functions to use are \texttt{predict\_heat\_injury()} and
+\texttt{plot\_heat\_injury()}.
+
+Below is an example for one summer at one site. Note that the
+\texttt{predict\_heat\_injury} function takes a while to run - 800
+seconds on my machine.
+
+\begin{verbatim}
+tibble [2,208 x 3] (S3: tbl_df/tbl/data.frame)
+ $ time: num [1:2208] 0 1 2 3 4 5 6 7 8 9 ...
+ $ hod : int [1:2208] 0 1 2 3 4 5 6 7 8 9 ...
+ $ temp: num [1:2208] 12.1 12.1 12 11.8 12 ...
+\end{verbatim}
+
+\pandocbounded{\includegraphics[keepaspectratio]{aphid_TLS_files/figure-pdf/unnamed-chunk-8-1.pdf}}
+
+\section{Log-logistic Model}\label{log-logistic-model}
+
+\subsection{Log-logistic Model (after Bullard et
+al.)}\label{log-logistic-model-after-bullard-et-al.}
+
+The Bayesian model is helpful, but we might not necessarily want to
+force the entire predictive model to be Bayesian. We can also make sure
+results match those given by a log-logistic model with similar
+formulation Bullard et al. (2026) .
+
+\begin{Shaded}
+\begin{Highlighting}[]
+\NormalTok{llogis.mod }\OtherTok{\textless{}{-}} \ControlFlowTok{function}\NormalTok{(TDT.dat, temp.dat, }\AttributeTok{shape =} \FunctionTok{c}\NormalTok{(}\StringTok{"linear"}\NormalTok{, }\StringTok{"constant"}\NormalTok{),}
+                       \AttributeTok{temp\_col =} \StringTok{"Temperature"}\NormalTok{, }\AttributeTok{time\_col =} \StringTok{"Time\_min"}\NormalTok{) \{}
+\NormalTok{  shape }\OtherTok{\textless{}{-}} \FunctionTok{match.arg}\NormalTok{(shape)}
+  
+  \CommentTok{\# {-}{-}{-}{-} input checks {-}{-}{-}{-}}
+  \CommentTok{\# TDT.dat is current{-}status (destructive{-}sampling) data, one row per animal:}
+  \CommentTok{\#   dead at duration t  {-}\textgreater{} left = NA, right = t   (left{-}censored: died in (0, t])}
+  \CommentTok{\#   alive at duration t {-}\textgreater{} left = t,  right = NA  (right{-}censored: alive past t)}
+  \FunctionTok{stopifnot}\NormalTok{(}
+    \StringTok{"TDT.dat needs Tref, left, right"} \OtherTok{=} \FunctionTok{all}\NormalTok{(}\FunctionTok{c}\NormalTok{(}\StringTok{"Tref"}\NormalTok{, }\StringTok{"left"}\NormalTok{, }\StringTok{"right"}\NormalTok{) }\SpecialCharTok{\%in\%} \FunctionTok{names}\NormalTok{(TDT.dat)),}
+    \StringTok{"temp.dat is missing the temperature/time columns"} \OtherTok{=}
+      \FunctionTok{all}\NormalTok{(}\FunctionTok{c}\NormalTok{(temp\_col, time\_col) }\SpecialCharTok{\%in\%} \FunctionTok{names}\NormalTok{(temp.dat))}
+\NormalTok{  )}
+\NormalTok{  Temp }\OtherTok{\textless{}{-}}\NormalTok{ temp.dat[[temp\_col]]}
+\NormalTok{  Time }\OtherTok{\textless{}{-}}\NormalTok{ temp.dat[[time\_col]]}
+  \FunctionTok{stopifnot}\NormalTok{(}\SpecialCharTok{!}\FunctionTok{anyNA}\NormalTok{(Temp), }\SpecialCharTok{!}\FunctionTok{anyNA}\NormalTok{(Time), }\FunctionTok{all}\NormalTok{(}\FunctionTok{diff}\NormalTok{(Time) }\SpecialCharTok{\textgreater{}} \DecValTok{0}\NormalTok{))}
+  
+  \CommentTok{\# {-}{-}{-}{-} step 1: log{-}logistic fit at each Tref (natural{-}scale estimates) {-}{-}{-}{-}}
+  \CommentTok{\# Censored likelihood: dead contribute F(t), survivors 1 {-} F(t). This matches}
+  \CommentTok{\# the binomial likelihood bayesTLS uses for the same counts.}
+\NormalTok{  fit\_llogis\_ic }\OtherTok{\textless{}{-}} \ControlFlowTok{function}\NormalTok{(d) \{}
+    \FunctionTok{tryCatch}\NormalTok{(}
+      \FunctionTok{flexsurvreg}\NormalTok{(}\FunctionTok{Surv}\NormalTok{(left, right, }\AttributeTok{type =} \StringTok{"interval2"}\NormalTok{) }\SpecialCharTok{\textasciitilde{}} \DecValTok{1}\NormalTok{, }\AttributeTok{data =}\NormalTok{ d, }\AttributeTok{dist =} \StringTok{"llogis"}\NormalTok{),}
+      \CommentTok{\# fallback if flexsurv\textquotesingle{}s survreg{-}based starting values fail}
+      \AttributeTok{error =} \ControlFlowTok{function}\NormalTok{(e)}
+        \FunctionTok{flexsurvreg}\NormalTok{(}\FunctionTok{Surv}\NormalTok{(left, right, }\AttributeTok{type =} \StringTok{"interval2"}\NormalTok{) }\SpecialCharTok{\textasciitilde{}} \DecValTok{1}\NormalTok{, }\AttributeTok{data =}\NormalTok{ d, }\AttributeTok{dist =} \StringTok{"llogis"}\NormalTok{,}
+                    \AttributeTok{inits =} \FunctionTok{c}\NormalTok{(}\DecValTok{3}\NormalTok{, stats}\SpecialCharTok{::}\FunctionTok{median}\NormalTok{(}\FunctionTok{c}\NormalTok{(d}\SpecialCharTok{$}\NormalTok{left, d}\SpecialCharTok{$}\NormalTok{right), }\AttributeTok{na.rm =} \ConstantTok{TRUE}\NormalTok{))))}
+\NormalTok{  \}}
+\NormalTok{  Trefs }\OtherTok{\textless{}{-}} \FunctionTok{sort}\NormalTok{(}\FunctionTok{unique}\NormalTok{(TDT.dat}\SpecialCharTok{$}\NormalTok{Tref))}
+\NormalTok{  fits }\OtherTok{\textless{}{-}} \FunctionTok{lapply}\NormalTok{(Trefs, }\ControlFlowTok{function}\NormalTok{(j) }\FunctionTok{fit\_llogis\_ic}\NormalTok{(TDT.dat[TDT.dat}\SpecialCharTok{$}\NormalTok{Tref }\SpecialCharTok{==}\NormalTok{ j, ]))}
+\NormalTok{  shape.vec }\OtherTok{\textless{}{-}} \FunctionTok{sapply}\NormalTok{(fits, }\ControlFlowTok{function}\NormalTok{(m) m}\SpecialCharTok{$}\NormalTok{res[}\StringTok{"shape"}\NormalTok{, }\StringTok{"est"}\NormalTok{])}
+\NormalTok{  scale.vec }\OtherTok{\textless{}{-}} \FunctionTok{sapply}\NormalTok{(fits, }\ControlFlowTok{function}\NormalTok{(m) m}\SpecialCharTok{$}\NormalTok{res[}\StringTok{"scale"}\NormalTok{, }\StringTok{"est"}\NormalTok{])}
+  
+  \CommentTok{\# {-}{-}{-}{-} step 2: regress shape and log10(scale) on temperature {-}{-}{-}{-}}
+\NormalTok{  shape.lm   }\OtherTok{\textless{}{-}} \FunctionTok{lm}\NormalTok{(shape.vec }\SpecialCharTok{\textasciitilde{}}\NormalTok{ Trefs)}
+\NormalTok{  scale.lm   }\OtherTok{\textless{}{-}} \FunctionTok{lm}\NormalTok{(}\FunctionTok{log10}\NormalTok{(scale.vec) }\SpecialCharTok{\textasciitilde{}}\NormalTok{ Trefs)}
+\NormalTok{  cons.shape }\OtherTok{\textless{}{-}} \FunctionTok{mean}\NormalTok{(shape.vec)}
+  
+  \CommentTok{\# {-}{-}{-}{-} step 3: accumulate mortality along the temperature trace {-}{-}{-}{-}}
+\NormalTok{  n }\OtherTok{\textless{}{-}} \FunctionTok{length}\NormalTok{(Time)}
+\NormalTok{  cum.surv }\OtherTok{\textless{}{-}} \FunctionTok{numeric}\NormalTok{(n); cum.surv[}\DecValTok{1}\NormalTok{] }\OtherTok{\textless{}{-}} \DecValTok{1}
+  \ControlFlowTok{for}\NormalTok{ (i }\ControlFlowTok{in} \DecValTok{2}\SpecialCharTok{:}\NormalTok{n) \{}
+\NormalTok{    T\_mid   }\OtherTok{\textless{}{-}} \FunctionTok{mean}\NormalTok{(}\FunctionTok{c}\NormalTok{(Temp[i], Temp[i }\SpecialCharTok{{-}} \DecValTok{1}\NormalTok{]))}
+\NormalTok{    dt      }\OtherTok{\textless{}{-}}\NormalTok{ Time[i] }\SpecialCharTok{{-}}\NormalTok{ Time[i }\SpecialCharTok{{-}} \DecValTok{1}\NormalTok{]}
+\NormalTok{    scale\_i }\OtherTok{\textless{}{-}} \DecValTok{10}\SpecialCharTok{\^{}}\NormalTok{(}\FunctionTok{coef}\NormalTok{(scale.lm)[[}\DecValTok{1}\NormalTok{]] }\SpecialCharTok{+} \FunctionTok{coef}\NormalTok{(scale.lm)[[}\DecValTok{2}\NormalTok{]] }\SpecialCharTok{*}\NormalTok{ T\_mid)}
+\NormalTok{    T\_shape }\OtherTok{\textless{}{-}} \FunctionTok{min}\NormalTok{(}\FunctionTok{max}\NormalTok{(T\_mid, }\FunctionTok{min}\NormalTok{(Trefs)), }\FunctionTok{max}\NormalTok{(Trefs))   }\CommentTok{\# don\textquotesingle{}t extrapolate shape beyond tested Trefs}
+\NormalTok{    shape\_i }\OtherTok{\textless{}{-}} \ControlFlowTok{if}\NormalTok{ (shape }\SpecialCharTok{==} \StringTok{"linear"}\NormalTok{) \{}
+      \FunctionTok{coef}\NormalTok{(shape.lm)[[}\DecValTok{1}\NormalTok{]] }\SpecialCharTok{+} \FunctionTok{coef}\NormalTok{(shape.lm)[[}\DecValTok{2}\NormalTok{]] }\SpecialCharTok{*}\NormalTok{ T\_shape}
+\NormalTok{    \} }\ControlFlowTok{else}\NormalTok{ cons.shape}
+    \ControlFlowTok{if}\NormalTok{ (shape\_i }\SpecialCharTok{\textless{}=} \DecValTok{0}\NormalTok{) }\FunctionTok{stop}\NormalTok{(}\StringTok{"Predicted shape \textless{}= 0 at T = "}\NormalTok{, }\FunctionTok{round}\NormalTok{(T\_mid, }\DecValTok{2}\NormalTok{),}
+                           \StringTok{" (extrapolating beyond the tested Tref range?)"}\NormalTok{)}
+\NormalTok{    F\_prev }\OtherTok{\textless{}{-}} \DecValTok{1} \SpecialCharTok{{-}}\NormalTok{ cum.surv[i }\SpecialCharTok{{-}} \DecValTok{1}\NormalTok{]}
+\NormalTok{    t\_star }\OtherTok{\textless{}{-}}\NormalTok{ scale\_i }\SpecialCharTok{*}\NormalTok{ (F\_prev }\SpecialCharTok{/}\NormalTok{ (}\DecValTok{1} \SpecialCharTok{{-}}\NormalTok{ F\_prev))}\SpecialCharTok{\^{}}\NormalTok{(}\DecValTok{1} \SpecialCharTok{/}\NormalTok{ shape\_i)   }\CommentTok{\# equivalent time already accrued}
+\NormalTok{    cum.surv[i] }\OtherTok{\textless{}{-}} \FunctionTok{max}\NormalTok{(}\DecValTok{0}\NormalTok{, cum.surv[i }\SpecialCharTok{{-}} \DecValTok{1}\NormalTok{] }\SpecialCharTok{{-}}
+\NormalTok{                         (}\FunctionTok{pllogis}\NormalTok{(t\_star }\SpecialCharTok{+}\NormalTok{ dt, shape\_i, scale\_i) }\SpecialCharTok{{-}} \FunctionTok{pllogis}\NormalTok{(t\_star, shape\_i, scale\_i)))}
+\NormalTok{  \}}
+  
+\NormalTok{  below   }\OtherTok{\textless{}{-}} \FunctionTok{which}\NormalTok{(cum.surv }\SpecialCharTok{\textless{}} \FloatTok{0.5}\NormalTok{)}
+\NormalTok{  med.tdt }\OtherTok{\textless{}{-}} \ControlFlowTok{if}\NormalTok{ (}\FunctionTok{length}\NormalTok{(below)) Time[below[}\DecValTok{1}\NormalTok{]] }\ControlFlowTok{else} \ConstantTok{NA\_real\_}
+\NormalTok{  dS      }\OtherTok{\textless{}{-}} \SpecialCharTok{{-}}\FunctionTok{diff}\NormalTok{(cum.surv)}
+\NormalTok{  expected.tdt }\OtherTok{\textless{}{-}} \FunctionTok{mean}\NormalTok{(}\FunctionTok{c}\NormalTok{(}\FunctionTok{sum}\NormalTok{(dS }\SpecialCharTok{*}\NormalTok{ Time[}\SpecialCharTok{{-}}\DecValTok{1}\NormalTok{]), }\FunctionTok{sum}\NormalTok{(dS }\SpecialCharTok{*}\NormalTok{ Time[}\SpecialCharTok{{-}}\NormalTok{n])))}
+  
+  \FunctionTok{list}\NormalTok{(}\AttributeTok{med.tdt       =}\NormalTok{ med.tdt,}
+       \AttributeTok{expected.tdt  =}\NormalTok{ expected.tdt,}
+       \AttributeTok{cum.surv      =}\NormalTok{ cum.surv,}
+       \AttributeTok{shape.pars    =} \FunctionTok{c}\NormalTok{(}\FunctionTok{coef}\NormalTok{(shape.lm)[[}\DecValTok{2}\NormalTok{]], }\FunctionTok{coef}\NormalTok{(shape.lm)[[}\DecValTok{1}\NormalTok{]], cons.shape),}
+       \AttributeTok{logscale.pars =} \FunctionTok{c}\NormalTok{(}\FunctionTok{coef}\NormalTok{(scale.lm)[[}\DecValTok{2}\NormalTok{]], }\FunctionTok{coef}\NormalTok{(scale.lm)[[}\DecValTok{1}\NormalTok{]]),}
+       \AttributeTok{per\_Tref      =} \FunctionTok{data.frame}\NormalTok{(}\AttributeTok{Tref =}\NormalTok{ Trefs, }\AttributeTok{shape =}\NormalTok{ shape.vec, }\AttributeTok{scale =}\NormalTok{ scale.vec))}
+\NormalTok{\}}
+\end{Highlighting}
+\end{Shaded}
+
+\subsection{Predict Log-logistic}\label{predict-log-logistic}
+
+First, we need to put the aphid TDT data into one row per individual. In
+Li et al. (2023) each exposure duration is a separate vial scored once
+(destructive sampling), so we never observe \emph{when} an aphid died,
+only whether it was dead or alive at the end of its exposure. These are
+current-status data: a dead aphid is \textbf{left-censored} (it died at
+some point in (0, t{]}) and a survivor is \textbf{right-censored} (still
+alive at t). Coding deaths as exact event times at t, or as
+interval-censored from the previous sampling time, shifts the fitted
+curves to longer durations and makes them too steep.
+
+\pandocbounded{\includegraphics[keepaspectratio]{aphid_TLS_files/figure-pdf/unnamed-chunk-12-1.pdf}}
+
+Now, compare with Bayesian version:
+
+\pandocbounded{\includegraphics[keepaspectratio]{aphid_TLS_files/figure-pdf/unnamed-chunk-13-1.pdf}}
+
+\subsection{Do the two methods agree on the lab
+data?}\label{do-the-two-methods-agree-on-the-lab-data}
+
+Before comparing field predictions, check whether the two approaches
+agree on the data they were both fitted to. If the lab curves already
+disagree, the field disagreement is partly built in. If the lab curves
+agree, the field disagreement comes from extrapolating below the tested
+temperatures (34--40 °C).
+
+We compare four sets of curves for each species × age × test
+temperature:
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \textbf{Bayesian 4PL}: posterior median and 95\% CrI from the bayesTLS
+  fit (\texttt{wf\_cmp}).
+\item
+  \textbf{Log-logistic, per-Tref fit}: the separate flexsurv fit at each
+  temperature (step 1 of \texttt{llogis.mod()}).
+\item
+  \textbf{Log-logistic TDT, constant shape}: log10(scale) regressed on
+  temperature, with mean shape. This is the version used for the Brooms
+  Barn predictions above.
+\item
+  \textbf{Log-logistic TDT, linear shape}: the same, but with shape
+  varying linearly with temperature.
+\end{enumerate}
+
+Three checks:
+
+\begin{itemize}
+\tightlist
+\item
+  \textbf{Visual}: curves overlaid on observed survival (pooled across
+  vials, Jeffreys 95\% CI).
+\item
+  \textbf{LT50 agreement}: whether each log-logistic LT50 falls inside
+  the Bayesian 95\% CrI. For a log-logistic, LT50 = scale.
+\item
+  \textbf{Fit to the observed counts}: weighted RMSE and binomial
+  deviance (relative to the saturated model) at the observed temperature
+  × duration cells.
+\end{itemize}
+
+Caveats: the Bayesian model is scored with its posterior median curve
+under a binomial likelihood, although it was fitted as beta-binomial.
+The log-logistic fits now use left/right-censored coding
+(\texttt{aphid\_cs}), so both methods treat each vial as ``fraction dead
+by t''.
+
+\pandocbounded{\includegraphics[keepaspectratio]{aphid_TLS_files/figure-pdf/compare-lab-curves-1.pdf}}
+
+\pandocbounded{\includegraphics[keepaspectratio]{aphid_TLS_files/figure-pdf/compare-lab-lt50-1.pdf}}
+
+\begin{table}
+\centering
+\begin{tblr}[         %% tabularray outer open
+]                     %% tabularray outer close
+{                     %% tabularray inner open
+colspec={Q[]Q[]Q[]Q[]Q[]},
+hline{2}={1-5}{solid, black, 0.05em},
+hline{1}={1-5}{solid, black, 0.08em},
+hline{11}={1-5}{solid, black, 0.08em},
+}                     %% tabularray inner close
+species_age & per-Tref LT50 in CrI & TDT LT50 in CrI & median log10(TDT / Bayes) & Bayes draws never < 0.5 \\
+M_dirhodum_12 & 0.57 & 1 & -0.0084 & 0 \\
+M_dirhodum_2 & 0.29 & 1 & -0.0031 & 0 \\
+M_dirhodum_6 & 0.71 & 1 & -0.0108 & 0 \\
+R_padi_12 & 0.57 & 1 & 0.0138 & 0 \\
+R_padi_2 & 0.29 & 1 & 0.0186 & 0 \\
+R_padi_6 & 0.14 & 0.29 & 0.0418 & 0 \\
+S_avenae_12 & 0.29 & 0.57 & 0.0319 & 0 \\
+S_avenae_2 & 0.43 & 1 & 0.0112 & 0 \\
+S_avenae_6 & 0.43 & 1 & 0.0084 & 0 \\
+\end{tblr}
+\end{table}
+
+\begin{table}
+\centering
+\begin{tblr}[         %% tabularray outer open
+]                     %% tabularray outer close
+{                     %% tabularray inner open
+colspec={Q[]Q[]Q[]Q[]Q[]Q[]Q[]Q[]Q[]},
+hline{2}={1-9}{solid, black, 0.05em},
+hline{1}={1-9}{solid, black, 0.08em},
+hline{11}={1-9}{solid, black, 0.08em},
+}                     %% tabularray inner close
+species_age & rmse: Bayesian 4PL & rmse: Log-logistic TDT, constant shape & rmse: Log-logistic TDT, linear shape & rmse: Log-logistic, per-Tref fit & deviance: Bayesian 4PL & deviance: Log-logistic TDT, constant shape & deviance: Log-logistic TDT, linear shape & deviance: Log-logistic, per-Tref fit \\
+M_dirhodum_12 & 0.1173 & 0.128 & 0.124 & 0.0863 & 174 & 208 & 225 & 103.4 \\
+M_dirhodum_2 & 0.0972 & 0.099 & 0.099 & 0.0615 & 117 & 114 & 114 & 51.9 \\
+M_dirhodum_6 & 0.0977 & 0.103 & 0.1 & 0.0797 & 118 & 133 & 128 & 90.8 \\
+R_padi_12 & 0.1762 & 0.19 & 0.181 & 0.1153 & 279 & 357 & 305 & 136.6 \\
+R_padi_2 & 0.1557 & 0.17 & 0.165 & 0.0589 & 235 & 339 & 296 & 53 \\
+R_padi_6 & 0.1898 & 0.214 & 0.213 & 0.0776 & 299 & 410 & 393 & 85.7 \\
+S_avenae_12 & 0.1571 & 0.185 & 0.188 & 0.0586 & 209 & 299 & 312 & 53.7 \\
+S_avenae_2 & 0.145 & 0.149 & 0.138 & 0.0942 & 202 & 223 & 187 & 101 \\
+S_avenae_6 & 0.1493 & 0.149 & 0.148 & 0.1043 & 218 & 290 & 274 & 120.9 \\
+\end{tblr}
+\end{table}
+
+\begin{table}
+\centering
+\begin{tblr}[         %% tabularray outer open
+]                     %% tabularray outer close
+{                     %% tabularray inner open
+colspec={Q[]Q[]Q[]},
+hline{2}={1-3}{solid, black, 0.05em},
+hline{1}={1-3}{solid, black, 0.08em},
+hline{6}={1-3}{solid, black, 0.08em},
+}                     %% tabularray inner close
+model & mean_rmse & total_deviance \\
+Bayesian 4PL & 0.1428 & 1852 \\
+Log-logistic TDT, constant shape & 0.1542 & 2374 \\
+Log-logistic TDT, linear shape & 0.1506 & 2233 \\
+Log-logistic, per-Tref fit & 0.0818 & 797 \\
+\end{tblr}
+\end{table}
+
+\protect\phantomsection\label{refs}
+\begin{CSLReferences}{1}{1}
+\bibitem[\citeproctext]{ref-bullard2026}
+Bullard, Garrison W., Lauren B. Buckley, and Joel G. Kingsolver. 2026.
+{``Incorporating Variation in Death Times Improves Predictions of
+Ectotherm Responses to Stressful Temperatures.''} \emph{PLOS Biology} 24
+(5): e3003623. \url{https://doi.org/10.1371/journal.pbio.3003623}.
+
+\bibitem[\citeproctext]{ref-li2023}
+Li, Yuan-Jie, Si-Yang Chen, Lisa Bjerregaard Jørgensen, et al. 2023.
+{``Interspecific Differences in Thermal Tolerance Landscape Explain
+Aphid Community Abundance Under Climate Change.''} \emph{Journal of
+Thermal Biology} 114 (May): 103583.
+\url{https://doi.org/10.1016/j.jtherbio.2023.103583}.
+
+\bibitem[\citeproctext]{ref-noble}
+Noble, Daniel W. A., Pieter A. Arnold, Shinichi Nakagawa, and Patrice
+Pottier. n.d. \emph{A Flexible Modelling Framework for Estimating
+Thermal Tolerance and Sensitivity}.
+\url{https://doi.org/10.64898/2026.07.16.738378}.
+
+\end{CSLReferences}
+
+
+
+
+\end{document}

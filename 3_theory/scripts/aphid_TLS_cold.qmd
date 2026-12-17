@@ -1,0 +1,667 @@
+---
+title: "Aphid TLS, Cold TDT"
+format: 
+  html:
+    embed-resources: true
+editor: visual
+bibliography: references.bib
+execute: 
+  cache: true 
+---
+
+```{r}
+#| message: false
+#| echo: false
+#| cache: false   
+
+
+library(tidyverse)
+library(bayesTLS) #requires brms, Rcpp, STAN installation. I use rstan backend on windows, but you should use cmdstanr
+library(ggplot2)
+library(here)
+library(rstan)
+library(brms)
+library(lubridate)
+library(ggpubr)
+library(flexsurv)
+
+```
+
+# bayesTLS
+
+## Cereal Aphid TLS
+
+In their recent preprint, @noble used time to death data from @li2023 to construct Bayesian thermal tolerance landscapes using the `bayesTLS` package. Conveniently, the three species in the paper (*Metopolophium dirhodum*, *Sitobion avenae* and *Rhopalosiphum padi*) are the same three species we extracted abundnace data for from 15 sites in the Rothamsted insect survey (`rothamsted_data_readin.qmd`). For future use, we replicate their analysis (found at <https://daniel1noble.github.io/bayesTLS/#sec-aphids>) here.
+
+## Data Read-in
+
+```{r}
+#| warning: false
+#| message: false
+#their package includes the data we need - how convenient!
+data(aphid_tdt)
+
+aphid_raw_cold <- aphid_tdt |>
+  dplyr::filter(branch == "cold") |>
+  dplyr::mutate(species = droplevels(species),
+                # bayesTLS assumes survival time falls as temperature rises (z > 0), so fit on
+                # cold intensity: -11 °C becomes 11. Flip here, before standardize_data(), so the
+                # stored temp_mean matches; z is unchanged, CTmax/Tcrit are negated back to °C below,
+                # and temperature traces must be flipped too (temp = -TALOC).
+                temp = -temp)
+
+aphid_std_cold <- standardize_data(aphid_raw_cold, temp = "temp", duration = "duration_min",
+                              n_total = "n_total", n_surv = "n_surv",
+                              duration_unit = "minutes")   # keeps `species`
+
+str(aphid_std_cold)
+
+#rothamsted survival data
+rothamsted_data <- read.csv(here::here("data","rothamsted_data.csv"))%>%
+  mutate(Date = as.Date(Date,format="%Y-%m-%d"))%>%
+  mutate(year = year(Date))%>%
+  mutate(month = month(Date))%>%
+  mutate(log_counts = log(Total+1))%>%
+  group_by(year,Trap)%>%
+  ungroup()
+```
+
+## Construct 4PL TLS Model, cold
+
+We use the Noble et al. code here to construct a 4PL TLS model for cold tolerance.
+
+```{r}
+#| warning: false
+#| message: false
+# Species effects on z and CTmax with a temperature
+# slope on k, but we constrain the asymptotes to be constant (up = ~ 1, low = ~ 1).
+# Letting up/low vary by species x temperature overfits here and there is littl evidence up 
+# and low vary dramatically with temperature.
+f_ctmax <- ~ 0 + species * age
+f_z     <- ~ 0 + species * age
+f_k     <- ~ 0 + species * age   # constant in temperature, separate per species × age
+f_up    <- ~ 1                   # constant asymptotes (closest to llogis's fixed 0/1)
+f_low   <- ~ 1
+
+priors_age_cold <- make_4pl_priors(aphid_std_cold, ctmax = f_ctmax, z = f_z,
+                              k = f_k, up = f_up, low = f_low)
+
+
+
+sp  <- c("speciesM_dirhodum", "speciesR_padi", "speciesS_avenae")
+dev <- c("age6", "age12",
+         "speciesR_padi:age6",   "speciesR_padi:age12",
+         "speciesS_avenae:age6", "speciesS_avenae:age12")
+
+p_final_cold <- priors_age_cold[!priors_age_cold$nlpar %in% c("CTmaxdev", "logz"), ] +
+  prior(normal(0, 2), class = "b", nlpar = "CTmaxdev") +
+  do.call(c, lapply(dev, \(cf) set_prior("normal(0, 1)", class = "b",
+                                         nlpar = "CTmaxdev", coef = cf))) +
+  # cold z is ~1.3-2 °C (vs ~4 °C for heat), so centre logz near log(1.6)
+  do.call(c, lapply(sp,  \(cf) set_prior("normal(0.5, 0.5)", class = "b",
+                                         nlpar = "logz", coef = cf))) +
+  prior(normal(0, 0.5), class = "b", nlpar = "logz")
+
+wf_aphid_k_cold <- fit_4pl(aphid_std_cold,
+                      ctmax = f_ctmax, z = f_z, k = f_k, up = f_up, low = f_low,
+                      prior = p_final_cold, t_ref = 60,
+                      silent = 2, refresh = 0, backend = "rstan",
+                      file_refit = "on_change",
+                      file = here::here("data", "aphid_species_age_kconst_cold"))
+
+```
+
+## Per-species TDT parameters
+
+We can extract canonical TDT parameters for each species.
+
+```{r}
+#|echo: false
+#|warning: false
+
+aphid_tls_cold <- tls(wf_aphid_k_cold, by = c("species","age"), lethal = TRUE)
+aphid_est_cold <- get_tls_est(aphid_tls_cold)
+
+# One row per species: median [95% CI] for each quantity.
+# CTmax/Tcrit are in cold intensity; negate back to °C (negating swaps the bounds).
+aphid_tls_tbl_cold <- aphid_est_cold |>
+  dplyr::mutate(
+    flip     = quantity %in% c("CTmax", "Tcrit"),
+    dplyr::across(c(median, lower, upper), \(x) dplyr::if_else(flip, -x, x)),
+    value    = format_interval(median, pmin(lower, upper), pmax(lower, upper), digits = 1),
+    quantity = factor(quantity, levels = c("z", "CTmax", "Tcrit"),
+                      labels = c("z (°C)", "CTmin 1h (°C)", "Tcrit (°C)")),
+    species  = dplyr::recode(species, M_dirhodum = "M. dirhodum",
+                             R_padi = "R. padi", S_avenae = "S. avenae")) |>
+  dplyr::select(species, quantity, value) |>
+  tidyr::pivot_wider(names_from = quantity, values_from = value) |>
+  dplyr::rename(Species = species)
+tinytable::tt(aphid_tls_tbl_cold)
+
+```
+
+## Thermal Tolerance Landscapes
+
+We can plot the survival curves across experimental temperatures. Temperatures in these plots are cold intensity (degrees below 0 °C), so 11 means -11 °C.
+
+```{r}
+#| warning: false
+#| echo: false
+
+psc_aphid_cold <- predict_survival_curves(wf_aphid_k_cold)
+# Show the full fitted curves (clip_to_observed = FALSE): each species' complete
+# sigmoid across the shared duration range, rather than capping each temperature
+# at its longest tested exposure.
+plot_survival_curves(psc_aphid_cold, observed = aphid_std_cold, log_time = TRUE,
+                     clip_to_observed = FALSE)
+
+
+
+```
+
+## Moving forward to predicting injury and survival
+
+Refer to the [vignette](https://daniel1noble.github.io/bayesTLS/#sec-aphids) to see how they predict survival over temperature traces. We would be able to accomplish something similar with microclimates/measured temperatures. Functions to use are `predict_heat_injury()` and `plot_heat_injury()`.
+
+Below is an example for one winter (September 2018 to May 2019) at one site. The microclimate data end on 31 Dec 2019, so 2018-19 is the most recent complete winter. Note that the `predict_heat_injury` function takes a while to run - 800 seconds on my machine.
+
+```{r}
+#| echo: false
+#| warning: false
+#| cache: true
+micro_flat <- readRDS(here::here("data", "micro_uk", "micro_uk_flat.rds"))
+
+winter_start <- as.POSIXct("2018-09-01", tz = "UTC")   # change the window here only
+winter_end   <- as.POSIXct("2019-06-01", tz = "UTC")
+
+broom_2019_winter <- micro_flat %>%
+  filter(Trap == "Brooms_Barn_S",
+         datetime >= winter_start,
+         datetime <  winter_end) %>%
+  transmute(time = (datetime-min(datetime))/dhours(1), hod = hour(datetime), temp = -TALOC)
+rm(micro_flat)
+
+str(broom_2019_winter)
+```
+
+```{r}
+#| echo: false
+#| warning: false
+#| cache: false  
+# Slow (~800 s), so only rerun when the file does not already exist!
+
+winter_file <- here::here("data", "2019_winter_cold_surv.rds")
+winter_stale <- TRUE
+if (file.exists(winter_file)) {
+  s_old <- readRDS(winter_file)$summary
+  s_old <- s_old[s_old$species == s_old$species[1] & s_old$age == s_old$age[1], ]
+  winter_stale <- !(nrow(s_old) == nrow(broom_2019_winter) &&
+                    isTRUE(all.equal(s_old$temp, broom_2019_winter$temp)))
+  rm(s_old)
+}
+
+  aphid_death_brooms_2019_winter <- bayesTLS::predict_heat_injury(broom_2019_winter,
+                      T_c = 1.81, #highest T_c for freezing (-1.81) for R. padi at 6 days. Others are higher
+                      wf_aphid_k_cold, target_surv = "relative",
+                      trace_unit = "hours", by = c("species","age"),
+                      ndraws = 1000,   # 1000 draws x 9 groups x 6552 h is ~470M rows (tens of GB)
+                      save_draws = TRUE)
+  saveRDS(aphid_death_brooms_2019_winter, winter_file)
+  rm(aphid_death_brooms_2019_winter); invisible(gc())
+
+
+```
+
+```{r}
+#| echo: false
+#| warning: false
+#| cache: false   # the draws object is too big for knitr's cache
+
+aphid_death_brooms_2019_winter <- readRDS(winter_file)
+
+pars_cold <- bayesTLS:::hi_pars(wf_aphid_k_cold, by = c("species", "age")) |>
+  dplyr::select(species, age, .draw, low, up)
+
+aphid_death_brooms_2019_winter_cummort <- aphid_death_brooms_2019_winter$draws |>
+  dplyr::left_join(pars_cold, by = c("species", "age", ".draw")) |>
+  dplyr::mutate(surv_rel = (survival - low) / (up - low)) |>
+  dplyr::summarise(surv_median = median(surv_rel),
+                   surv_lower  = quantile(surv_rel, 0.025),
+                   surv_upper  = quantile(surv_rel, 0.975),
+                   .by = c(species, age, time, temp))
+rm(aphid_death_brooms_2019_winter); invisible(gc())  # free the draws once summarised
+
+aphid_death_brooms_2019_winter_cummort$species_labs <- factor(dplyr::recode(as.character(aphid_death_brooms_2019_winter_cummort$species), M_dirhodum = "Metopolophium dirhodum", S_avenae = "Sitobion avenae", R_padi = "Rhopalosiphum padi"), levels = c("Metopolophium dirhodum", "Sitobion avenae", "Rhopalosiphum padi"))  # match by code, not by row order
+
+aphid_death_brooms_2019_winter_cummort <- aphid_death_brooms_2019_winter_cummort %>%
+  mutate(time_h = time/60,
+         datetime = winter_start + hours(time))
+
+ggplot(data=aphid_death_brooms_2019_winter_cummort,aes(x=datetime,group=interaction(species_labs,age), fill = age)) +
+  geom_ribbon(aes(ymin = surv_lower, ymax = surv_upper)) +
+  geom_line(aes(y = surv_median)) +
+  facet_grid(age~species_labs) +
+  theme_classic() +
+  labs( y = "Predicted Cumulative Survival", x = "Datetime", fill = "Age (days)")
+
+```
+
+# Log-logistic Model
+
+## Log-logistic Model (after Bullard et al.)
+
+The Bayesian model is helpful, but we might not necessarily want to force the entire predictive model to be Bayesian. We can also make sure results match those given by a log-logistic model with similar formulation @bullard2026 .
+
+```{r}
+#| echo: true
+#| warning: false
+
+
+llogis.mod <- function(TDT.dat, temp.dat, shape = c("linear", "constant"),
+                       temp_col = "Temperature", time_col = "Time_min") {
+  shape <- match.arg(shape)
+  
+  # ---- input checks ----
+  # TDT.dat is current-status (destructive-sampling) data, one row per animal:
+  #   dead at duration t  -> left = NA, right = t   (left-censored: died in (0, t])
+  #   alive at duration t -> left = t,  right = NA  (right-censored: alive past t)
+  stopifnot(
+    "TDT.dat needs Tref, left, right" = all(c("Tref", "left", "right") %in% names(TDT.dat)),
+    "temp.dat is missing the temperature/time columns" =
+      all(c(temp_col, time_col) %in% names(temp.dat))
+  )
+  Temp <- temp.dat[[temp_col]]
+  Time <- temp.dat[[time_col]]
+  stopifnot(!anyNA(Temp), !anyNA(Time), all(diff(Time) > 0))
+  
+  # ---- step 1: log-logistic fit at each Tref (natural-scale estimates) ----
+  # Censored likelihood: dead contribute F(t), survivors 1 - F(t). This matches
+  # the binomial likelihood bayesTLS uses for the same counts.
+  fit_llogis_ic <- function(d) {
+    tryCatch(
+      flexsurvreg(Surv(left, right, type = "interval2") ~ 1, data = d, dist = "llogis"),
+      # fallback if flexsurv's survreg-based starting values fail
+      error = function(e)
+        flexsurvreg(Surv(left, right, type = "interval2") ~ 1, data = d, dist = "llogis",
+                    inits = c(3, stats::median(c(d$left, d$right), na.rm = TRUE))))
+  }
+  Trefs <- sort(unique(TDT.dat$Tref))
+  fits <- lapply(Trefs, function(j) fit_llogis_ic(TDT.dat[TDT.dat$Tref == j, ]))
+  shape.vec <- sapply(fits, function(m) m$res["shape", "est"])
+  scale.vec <- sapply(fits, function(m) m$res["scale", "est"])
+  
+  # ---- step 2: regress shape and log10(scale) on temperature ----
+  shape.lm   <- lm(shape.vec ~ Trefs)
+  scale.lm   <- lm(log10(scale.vec) ~ Trefs)
+  cons.shape <- mean(shape.vec)
+  
+  # ---- step 3: accumulate mortality along the temperature trace ----
+  n <- length(Time)
+  cum.surv <- numeric(n); cum.surv[1] <- 1
+  for (i in 2:n) {
+    T_mid   <- mean(c(Temp[i], Temp[i - 1]))
+    dt      <- Time[i] - Time[i - 1]
+    scale_i <- 10^(coef(scale.lm)[[1]] + coef(scale.lm)[[2]] * T_mid)
+    T_shape <- min(max(T_mid, min(Trefs)), max(Trefs))   # don't extrapolate shape beyond tested Trefs
+    shape_i <- if (shape == "linear") {
+      coef(shape.lm)[[1]] + coef(shape.lm)[[2]] * T_shape
+    } else cons.shape
+    if (shape_i <= 0) stop("Predicted shape <= 0 at T = ", round(T_mid, 2),
+                           " (extrapolating beyond the tested Tref range?)")
+    F_prev <- 1 - cum.surv[i - 1]
+    t_star <- scale_i * (F_prev / (1 - F_prev))^(1 / shape_i)   # equivalent time already accrued
+    cum.surv[i] <- max(0, cum.surv[i - 1] -
+                         (pllogis(t_star + dt, shape_i, scale_i) - pllogis(t_star, shape_i, scale_i)))
+  }
+  
+  below   <- which(cum.surv < 0.5)
+  med.tdt <- if (length(below)) Time[below[1]] else NA_real_
+  dS      <- -diff(cum.surv)
+  expected.tdt <- mean(c(sum(dS * Time[-1]), sum(dS * Time[-n])))
+  
+  list(med.tdt       = med.tdt,
+       expected.tdt  = expected.tdt,
+       cum.surv      = cum.surv,
+       shape.pars    = c(coef(shape.lm)[[2]], coef(shape.lm)[[1]], cons.shape),
+       logscale.pars = c(coef(scale.lm)[[2]], coef(scale.lm)[[1]]),
+       per_Tref      = data.frame(Tref = Trefs, shape = shape.vec, scale = scale.vec))
+}
+
+```
+
+## Predict Log-logistic
+
+First, we need to put the aphid TDT data into one row per individual. In @li2023 each exposure duration is a separate vial scored once (destructive sampling), so we never observe *when* an aphid died, only whether it was dead or alive at the end of its exposure. These are current-status data: a dead aphid is **left-censored** (it died at some point in (0, t\]) and a survivor is **right-censored** (still alive at t). Coding deaths as exact event times at t, or as interval-censored from the previous sampling time, shifts the fitted curves to longer durations and makes them too steep.
+
+```{r}
+#| echo: false
+#| warning: false
+
+
+aphid_std_log_cold <- aphid_std_cold%>%
+  mutate(species_age = paste0(species,"_",age)) %>%
+  rename('Tref' = temp)
+
+aphid_cs_cold <- aphid_std_log_cold %>%
+  dplyr::filter(duration_min > 0) %>%
+  mutate(group_id = row_number()) %>%            # keeps track of which vial each animal came from
+  select(species, age, branch, species_age, Tref, temp_c,
+         duration_min, group_id, n_dead, n_surv) %>%
+  pivot_longer(c(n_dead, n_surv), names_to = "outcome", values_to = "n") %>%
+  uncount(n) %>%                                  # one row per individual
+  mutate(left  = if_else(outcome == "n_dead", NA_real_, duration_min),  # dead: died in (0, t]
+         right = if_else(outcome == "n_dead", duration_min, NA_real_)) %>%  # alive: survived past t
+  select(-outcome) %>%
+  arrange(species_age, branch, Tref, duration_min)
+
+
+species_age <- unique(aphid_cs_cold$species_age)
+
+```
+
+```{r}
+#| echo: false
+#| warning: false
+
+
+# winter trace; temp is already cold intensity (-TALOC), matching the flipped Tref
+broom_2019_log <- broom_2019_winter %>%
+  mutate(Time_min = time * 60) %>%
+  rename(Temperature = temp)
+
+sa_levels <- sort(unique(aphid_cs_cold$species_age))
+
+# run the model once per species × age, keeping the full output
+ll_fits_cold <- purrr::map(purrr::set_names(sa_levels), function(sa) {
+  spec_age <- aphid_cs_cold %>%
+    dplyr::filter(species_age == .env$sa, branch == "cold") %>%
+    dplyr::select(Tref, left, right)
+  llogis.mod(spec_age, broom_2019_log, shape = "constant")
+})
+
+# long table: one row per time step per species_age (good for ggplot)
+log_log_cummort_all_cold <- purrr::imap_dfr(ll_fits_cold, function(fit, sa) {
+  tibble(species_age = sa,
+         Time_min    = broom_2019_log$Time_min,
+         Temperature = broom_2019_log$Temperature,
+         cum_surv    = fit$cum.surv)
+})
+
+# summary table: one row per species_age
+ll_summary_cold <- purrr::imap_dfr(ll_fits_cold, function(fit, sa) {
+  tibble(species_age  = sa,
+         med_tdt      = fit$med.tdt,
+         expected_tdt = fit$expected.tdt,
+         final_surv   = tail(fit$cum.surv, 1))
+})
+
+
+```
+
+```{r}
+#| echo: false
+#| warning: false
+
+log_log_cummort_all_cold <- log_log_cummort_all_cold %>%
+  separate_wider_regex(
+    cols = species_age,
+    patterns = c(species = ".*","_",                 
+      age = ".*"))%>%
+  mutate(datetime = winter_start + minutes(Time_min))
+
+log_log_cummort_all_cold$species_labs <- factor(dplyr::recode(as.character(log_log_cummort_all_cold$species), M_dirhodum = "Metopolophium dirhodum", S_avenae = "Sitobion avenae", R_padi = "Rhopalosiphum padi"), levels = c("Metopolophium dirhodum", "Sitobion avenae", "Rhopalosiphum padi"))  # match by code, not by row order
+
+ggplot(data=log_log_cummort_all_cold,aes(x=datetime,group=interaction(species_labs,age), color = age)) +
+  geom_line(aes(y = cum_surv)) +
+  facet_grid(age~species_labs) +
+  theme_classic() +
+  labs( y = "Predicted Cumulative Survival", x = "Datetime", color = "Age (days)")
+
+```
+
+Now, compare with Bayesian version:
+
+```{r}
+#| echo: false
+#| warning: false
+
+log_log_cummort_all_cold$model_type <- "Log-logistic"
+aphid_death_brooms_2019_winter_cummort$model_type <- "Bayesian log-logistic"
+aphid_death_brooms_2019_winter_cummort$cum_surv <- aphid_death_brooms_2019_winter_cummort$surv_median
+
+combined_brooms_cold <- full_join(log_log_cummort_all_cold,aphid_death_brooms_2019_winter_cummort)
+
+#the field data
+field_brooms_cold <- rothamsted_data%>%
+  dplyr::filter(year==c(2018, 2019), Trap=="Brooms' Barn S")%>%
+  mutate(datetime = as.POSIXct(Date))%>%
+  mutate(scale_counts = scales::rescale(log_counts)) %>%
+  rename("species_labs" = "Insect")
+
+ggplot() +
+  geom_line(data=combined_brooms_cold,aes(x=datetime,y =cum_surv,group=interaction(species_labs,age,model_type), color = age, linetype = model_type)) +
+  facet_grid(age~species_labs) +
+  geom_line(data=field_brooms_cold,aes(x=datetime,y=scale_counts,group = species_labs),color="black") +
+  theme_classic() +
+  scale_x_date(date_labels = "%b", date_breaks = "3 month") +
+  scale_y_continuous(
+    name = "Predicted Cumulative Survival",
+    sec.axis = sec_axis(~ . , name = "Log Field Counts (rescaled)") # Inverse transform for the axis label
+  ) +
+  labs( y = "Predicted Cumulative Survival", x = "Datetime", color = "Age (days)")
+
+```
+
+## Do the two methods agree on the lab data?
+
+Before comparing field predictions, check whether the two approaches agree on the data they were both fitted to. If the lab curves already disagree, the field disagreement is partly built in. If the lab curves agree, the field disagreement comes from extrapolating beyond the tested temperatures (-11 to -3 °C). As above, temperatures in this section are cold intensity, so 11 means -11 °C.
+
+We compare four sets of curves for each species × age × test temperature:
+
+1.  **Bayesian 4PL**: posterior median and 95% CrI from the bayesTLS fit (`wf_cmp`).
+2.  **Log-logistic, per-Tref fit**: the separate flexsurv fit at each temperature (step 1 of `llogis.mod()`).
+3.  **Log-logistic TDT, constant shape**: log10(scale) regressed on temperature, with mean shape. This is the version used for the Brooms Barn predictions above.
+4.  **Log-logistic TDT, linear shape**: the same, but with shape varying linearly with temperature.
+
+Three checks:
+
+- **Visual**: curves overlaid on observed survival (pooled across vials, Jeffreys 95% CI).
+- **LT50 agreement**: whether each log-logistic LT50 falls inside the Bayesian 95% CrI. For a log-logistic, LT50 = scale.
+- **Fit to the observed counts**: weighted RMSE and binomial deviance (relative to the saturated model) at the observed temperature × duration cells.
+
+Caveats: the Bayesian model is scored with its posterior median curve under a binomial likelihood, although it was fitted as beta-binomial. The log-logistic fits now use left/right-censored coding (`aphid_cs_cold`), so both methods treat each vial as "fraction dead by t".
+
+```{r}
+#| label: compare-lab-curves
+#| echo: false
+#| warning: false
+#| message: false
+#| fig-height: 16
+#| fig-width: 13
+
+wf_cmp     <- wf_aphid_k_cold   # Bayesian fit to compare against (swap in another workflow if needed)
+ndraws_cmp <- 500          # posterior draws used; increase for smoother CrIs
+
+lab_temps <- sort(unique(aphid_std_cold$temp))
+dur_grid  <- 10^seq(log10(min(aphid_std_cold$duration) / 2),
+                    log10(max(aphid_std_cold$duration) * 2), length.out = 200)
+
+# ---- 1. Log-logistic parameters per species_age x Tref (from ll_fits_cold) ----
+# logscale.pars = c(slope, intercept); shape.pars = c(slope, intercept, constant)
+ll_pars <- purrr::imap_dfr(ll_fits_cold, function(fit, sa) {
+  sl <- fit$logscale.pars
+  sh <- fit$shape.pars
+  fit$per_Tref %>%
+    dplyr::transmute(species_age = sa, temp = Tref,
+                     shape_perT  = shape, scale_perT = scale,
+                     scale_tdt   = 10^(sl[2] + sl[1] * Tref),
+                     shape_const = sh[3],
+                     shape_lin   = pmax(sh[2] + sh[1] * Tref, 1e-3))
+})
+
+ll_surv <- function(df) {
+  df %>% dplyr::mutate(
+    `Log-logistic, per-Tref fit`       = 1 - pllogis(duration, shape_perT,  scale_perT),
+    `Log-logistic TDT, constant shape` = 1 - pllogis(duration, shape_const, scale_tdt),
+    `Log-logistic TDT, linear shape`   = 1 - pllogis(duration, shape_lin,   scale_tdt))
+}
+
+# ---- 2. Observed survival, pooled across replicate vials ----
+obs_lab <- aphid_std_cold %>%
+  dplyr::group_by(species, age, temp, duration) %>%
+  dplyr::summarise(n_surv = sum(n_surv), n_total = sum(n_total), .groups = "drop") %>%
+  dplyr::mutate(species_age = paste0(species, "_", age),
+                survival = n_surv / n_total,
+                lwr = qbeta(0.025, n_surv + 0.5, n_total - n_surv + 0.5),
+                upr = qbeta(0.975, n_surv + 0.5, n_total - n_surv + 0.5))
+
+# plot curves only over (half to double) each temperature's tested duration range
+obs_range <- obs_lab %>%
+  dplyr::group_by(species_age, temp) %>%
+  dplyr::summarise(dmin = min(duration) / 2, dmax = max(duration) * 2, .groups = "drop")
+
+# ---- 3. Curves on a dense duration grid ----
+psc_cmp <- predict_survival_curves(wf_cmp, temps = lab_temps, durations = dur_grid,
+                                   by = c("species", "age"), ndraws = ndraws_cmp)
+
+bayes_curves <- psc_cmp$summary %>%
+  dplyr::mutate(species_age = paste0(species, "_", age), model = "Bayesian 4PL") %>%
+  dplyr::select(species_age, temp, duration, model,
+                survival_median, survival_lower, survival_upper)
+
+ll_curves <- tidyr::expand_grid(ll_pars, duration = dur_grid) %>%
+  ll_surv() %>%
+  dplyr::select(species_age, temp, duration, dplyr::starts_with("Log-logistic")) %>%
+  tidyr::pivot_longer(dplyr::starts_with("Log-logistic"),
+                      names_to = "model", values_to = "survival_median")
+
+all_curves <- dplyr::bind_rows(bayes_curves, ll_curves) %>%
+  dplyr::inner_join(obs_range, by = c("species_age", "temp")) %>%
+  dplyr::filter(duration >= dmin, duration <= dmax)
+
+ggplot(all_curves, aes(x = duration)) +
+  geom_ribbon(data = dplyr::filter(all_curves, model == "Bayesian 4PL"),
+              aes(ymin = survival_lower, ymax = survival_upper),
+              fill = "grey60", alpha = 0.4) +
+  geom_line(aes(y = survival_median, colour = model)) +
+  geom_pointrange(data = obs_lab, aes(y = survival, ymin = lwr, ymax = upr),
+                  size = 0.1, colour = "black") +
+  scale_x_log10() +
+  facet_grid(species_age ~ temp, scales = "free_x") +
+  theme_bw() +
+  theme(legend.position = "bottom", strip.text.y = element_text(angle = 0)) +
+  labs(x = "Exposure duration (min, log scale)", y = "Survival", colour = NULL)
+```
+
+```{r}
+#| label: compare-lab-lt50
+#| echo: false
+#| warning: false
+#| message: false
+#| fig-height: 8
+#| fig-width: 11
+
+# ---- 4. LT50: Bayesian posterior vs log-logistic point estimates ----
+# Per posterior draw: duration where survival first drops below 0.5
+# (log-linear interpolation; the 4PL is monotone decreasing in duration).
+lt50_by_draw <- function(p, d, target = 0.5) {
+  i <- which(p < target)[1]
+  if (is.na(i) || i == 1) return(NA_real_)
+  10^approx(p[c(i - 1, i)], log10(d[c(i - 1, i)]), xout = target)$y
+}
+
+bayes_lt50 <- psc_cmp$grid %>%
+  dplyr::mutate(col = dplyr::row_number(), species_age = paste0(species, "_", age)) %>%
+  dplyr::group_by(species_age, temp) %>%
+  dplyr::summarise(cols = list(col[order(duration)]), d = list(sort(duration)),
+                   .groups = "drop") %>%
+  dplyr::mutate(draws = purrr::map2(cols, d, \(cc, dd)
+    apply(psc_cmp$draws_matrix[, cc, drop = FALSE], 1, lt50_by_draw, d = dd))) %>%
+  dplyr::transmute(species_age, temp,
+                   bayes_med   = purrr::map_dbl(draws, median, na.rm = TRUE),
+                   bayes_lwr   = purrr::map_dbl(draws, quantile, 0.025, na.rm = TRUE),
+                   bayes_upr   = purrr::map_dbl(draws, quantile, 0.975, na.rm = TRUE),
+                   prop_no_cross = purrr::map_dbl(draws, \(x) mean(is.na(x))))
+
+lt50_cmp <- bayes_lt50 %>%
+  dplyr::left_join(dplyr::select(ll_pars, species_age, temp,
+                                 ll_perT = scale_perT, ll_tdt = scale_tdt),
+                   by = c("species_age", "temp")) %>%
+  dplyr::mutate(perT_in_CrI = dplyr::between(ll_perT, bayes_lwr, bayes_upr),
+                tdt_in_CrI  = dplyr::between(ll_tdt,  bayes_lwr, bayes_upr),
+                log10_ratio_tdt = log10(ll_tdt / bayes_med))
+
+ggplot(lt50_cmp, aes(x = bayes_med, colour = factor(temp))) +
+  geom_abline(slope = 1, intercept = 0, linetype = 2, colour = "grey50") +
+  geom_errorbar(aes(y = ll_tdt, xmin = bayes_lwr, xmax = bayes_upr),
+                width = 0, orientation = "y") +
+  geom_point(aes(y = ll_tdt), shape = 16) +
+  geom_point(aes(y = ll_perT), shape = 1) +
+  scale_x_log10() + scale_y_log10() +
+  facet_wrap(~ species_age) +
+  theme_bw() +
+  labs(x = "Bayesian LT50 (min; median and 95% CrI)",
+       y = "Log-logistic LT50 (min; filled = TDT regression, open = per-Tref fit)",
+       colour = "Cold intensity (°C below 0)")
+
+# Agreement summary: share of test temperatures where the log-logistic LT50
+# falls inside the Bayesian 95% CrI, and the median log10 ratio (0 = agreement)
+lt50_cmp %>%
+  dplyr::group_by(species_age) %>%
+  dplyr::summarise(`per-Tref LT50 in CrI` = mean(perT_in_CrI, na.rm = TRUE),
+                   `TDT LT50 in CrI`      = mean(tdt_in_CrI,  na.rm = TRUE),
+                   `median log10(TDT / Bayes)` = median(log10_ratio_tdt, na.rm = TRUE),
+                   `Bayes draws never < 0.5`   = mean(prop_no_cross),
+                   .groups = "drop") %>%
+  tinytable::tt() |>
+  tinytable::format_tt(digits = 2)
+```
+
+```{r}
+#| label: compare-lab-fit
+#| echo: false
+#| warning: false
+#| message: false
+
+# ---- 5. Fit to observed counts at the tested temperature x duration cells ----
+psc_obs <- predict_survival_curves(wf_cmp, temps = lab_temps,
+                                   durations = sort(unique(aphid_std_cold$duration)),
+                                   by = c("species", "age"), ndraws = ndraws_cmp)
+
+bayes_at_obs <- psc_obs$summary %>%
+  dplyr::mutate(species_age = paste0(species, "_", age)) %>%
+  dplyr::select(species_age, temp, duration, `Bayesian 4PL` = survival_median)
+
+ll_at_obs <- obs_lab %>%
+  dplyr::select(species_age, temp, duration) %>%
+  dplyr::left_join(ll_pars, by = c("species_age", "temp")) %>%
+  ll_surv() %>%
+  dplyr::select(species_age, temp, duration, dplyr::starts_with("Log-logistic"))
+
+fit_scores <- obs_lab %>%
+  dplyr::left_join(bayes_at_obs, by = c("species_age", "temp", "duration")) %>%
+  dplyr::left_join(ll_at_obs,    by = c("species_age", "temp", "duration")) %>%
+  tidyr::pivot_longer(c(`Bayesian 4PL`, dplyr::starts_with("Log-logistic")),
+                      names_to = "model", values_to = "pred") %>%
+  dplyr::mutate(pred = pmin(pmax(pred, 1e-6), 1 - 1e-6)) %>%
+  dplyr::group_by(species_age, model) %>%
+  dplyr::summarise(
+    rmse     = sqrt(weighted.mean((survival - pred)^2, n_total)),
+    deviance = -2 * sum(dbinom(n_surv, n_total, pred,     log = TRUE) -
+                        dbinom(n_surv, n_total, survival, log = TRUE)),
+    .groups = "drop")
+
+# Lower is better for both. Deviance is relative to the saturated model.
+fit_scores %>%
+  tidyr::pivot_wider(names_from = model, values_from = c(rmse, deviance),
+                     names_glue = "{.value}: {model}") %>%
+  tinytable::tt() |>
+  tinytable::format_tt(digits = 3)
+
+# Overall, across all species x age groups
+fit_scores %>%
+  dplyr::group_by(model) %>%
+  dplyr::summarise(mean_rmse = mean(rmse), total_deviance = sum(deviance), .groups = "drop") %>%
+  tinytable::tt() |>
+  tinytable::format_tt(digits = 3)
+```

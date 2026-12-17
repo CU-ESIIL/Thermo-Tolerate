@@ -1,6 +1,8 @@
 ---
 title: "Rothamsted Aphid Dynamics"
-format: html
+format: 
+  html:
+    embed-resources: true
 editor: visual
 ---
 
@@ -20,14 +22,18 @@ library(rnaturalearth)
 library(rnaturalearthdata)
 
 here::here()
+
+list.files("data")
+
+rothamsted_coords <- read_csv("data/rothamsted_coordinates.csv", show_col_types = FALSE)
+
 ```
 
 ```{r}
 #|eval: false
 #|
 #Raw data read in - rothamsted files too big to store on github, so not included in repo.  Download from https://doi.org/10.23637/rothamsted.00000160.v1
-rothamsted_files  <- list.files(here("data", "rothamsted"), full.names = TRUE)
-rothamsted_coords <- read_csv(here("data", "rothamsted_coordinates.csv"), show_col_types = FALSE)
+rothamsted_files  <- list.files("data/rothamsted", full.names = TRUE)
 
 clean_trap <- function(x) stringr::str_squish(gsub("\u00a0", " ", as.character(x)))
 
@@ -40,13 +46,12 @@ rothamsted_data <- map_dfr(rothamsted_files, ~ read_csv(.x, show_col_types = FAL
          log_counts = log10(Total + 1))
 
 rothamsted_coords <- rothamsted_coords %>% mutate(Trap = clean_trap(Trap))
-stopifnot(length(setdiff(unique(rothamsted_data$Trap), rothamsted_coords$Trap)) == 0)
 
 rothamsted_by_year <- rothamsted_data %>%
   group_by(year, Trap, Insect) %>%
   summarise(Total = sum(Total, na.rm = TRUE), .groups = "drop")
 
-write.csv(rothamsted_data, here("data", "rothamsted_data.csv"), row.names = FALSE)
+write.csv(rothamsted_data, "data/rothamsted_data.csv", row.names = FALSE)
 
 ```
 
@@ -55,8 +60,9 @@ We can visualize the raw logged abundance date by date and species across sites.
 ```{r}
 #| echo: false
 #| warning: false
+#| cache: true
 
-rothamsted_data <- read.csv(here("data/rothamsted_data.csv")) %>%
+rothamsted_data <- read.csv("data/rothamsted_data.csv") %>%
   mutate(Date       = as.Date(Date),
          year       = year(Date),
          doy        = yday(Date),
@@ -109,9 +115,9 @@ species_raw_plot <- function(spec, dat, k = 10) {
     coord_cartesian(ylim = c(0, 5))   # zooms without dropping ribbon values
 }
 
-# One species failing (e.g., a sparse trap) won't stop the rest
+
 plots_list <- map(species, ~ species_raw_plot(.x, rothamsted_data)) %>% set_names(species)
-names(plots_list)[map_lgl(plots_list, is.null)]   # species that failed, if any
+names(plots_list)[map_lgl(plots_list, is.null)]  
 
 plots_list[[1]]
 plots_list[[2]]
@@ -135,6 +141,27 @@ ggplot(summary_table, aes(x = year, y = Total, color = Trap)) +
   facet_wrap(.~Insect,nrow=3)
 ```
 
+Let's plot proportion of each species at each site over years
+
+```{r}
+#| echo: false
+#| warning: false
+
+rothamsted_by_year_prop <- rothamsted_by_year %>%
+  group_by(year, Trap) %>%
+  mutate(Total_Trap = sum(Total, na.rm = TRUE),
+         Proportion = Total / Total_Trap) %>%
+  ungroup()
+
+ggplot(rothamsted_by_year_prop, aes(x = year, y = Proportion)) +
+  geom_area(aes(fill = Insect), position = "fill", alpha = 0.6) +
+  facet_wrap(.~ Trap, scales = "free_y") +
+  labs(title = "Proportion of Each Species by Year and Trap", x = "Year", y = "Proportion") +
+  theme_minimal()
+  
+
+```
+
 Where are these sites?
 
 ```{r}
@@ -143,10 +170,26 @@ Where are these sites?
 
 uk <- ne_countries(country="united kingdom", returnclass="sf",scale="medium")
 
+rothamsted_coords<- na.omit(rothamsted_coords)
+
+# The coordinates file uses site IDs (e.g. "Brooms_Barn_S") while the counts use
+# trap names (e.g. "Brooms' Barn S"), so join on a key of lowercase letters/digits only
+trap_key <- function(x) tolower(gsub("[^A-Za-z0-9]", "", x))
+
 rroth_sf <- rothamsted_by_year %>%
   group_by(Trap) %>%
   summarise(n_years = n_distinct(year), .groups = "drop") %>%
-  left_join(rothamsted_coords, by = "Trap") %>%
+  mutate(key = trap_key(Trap)) %>%
+  left_join(rothamsted_coords %>% transmute(key = trap_key(Trap), latitude, longitude),
+            by = "key") %>%
+  select(-key)
+
+# flag any trap still without coordinates instead of failing in st_as_sf()
+if (anyNA(rroth_sf$latitude))
+  warning("No coordinates for: ", paste(rroth_sf$Trap[is.na(rroth_sf$latitude)], collapse = ", "))
+
+rroth_sf <- rroth_sf %>%
+  filter(!is.na(latitude)) %>%
   st_as_sf(coords = c("longitude", "latitude"), crs = 4326)
 
 ggplot() +

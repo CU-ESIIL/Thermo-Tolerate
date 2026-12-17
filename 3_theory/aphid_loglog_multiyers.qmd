@@ -1,0 +1,368 @@
+---
+title: "Aphid log-log Multiyear"
+format: 
+  html:
+      embed-resources: true
+editor: visual
+execute: 
+  cache: true 
+---
+
+```{r}
+#| setup: true
+#| message: false
+#| echo: false
+#| cache: false   # never cache library() calls, or later uncached chunks lose %>% etc.
+
+
+library(tidyverse)
+library(bayesTLS) #requires brms, Rcpp, STAN installation. I use rstan backend on windows, but you should use cmdstanr
+library(ggplot2)
+library(here)
+library(rstan)
+library(brms)
+library(lubridate)
+library(ggpubr)
+library(flexsurv)
+```
+
+
+## Data Read-in
+
+```{r}
+#| warning: false
+#| message: false
+#their package includes the data we need - how convenient!
+data(aphid_tdt)
+
+aphid_raw <- aphid_tdt |>
+  dplyr::filter(branch == "heat") |>
+  dplyr::mutate(species = droplevels(species))
+
+aphid_std <- standardize_data(aphid_raw, temp = "temp", duration = "duration_min",
+                              n_total = "n_total", n_surv = "n_surv",
+                              duration_unit = "minutes")   # keeps `species`
+str(aphid_std)
+
+#rothamsted survival data
+rothamsted_data <- read.csv(here::here("data","rothamsted_data.csv"))%>%
+  mutate(Date = as.Date(Date,format="%Y-%m-%d"))%>%
+  mutate(year = year(Date))%>%
+  mutate(month = month(Date))%>%
+  mutate(log_counts = log(Total+1))%>%
+  group_by(year,Trap)%>%
+  ungroup()
+
+#create multiyear stack at one site
+
+micro_flat <- readRDS(here::here("data", "micro_uk", "micro_uk_flat.rds"))
+
+broom <- micro_flat %>%
+  filter(Trap == "Brooms_Barn_S") %>%
+  mutate(hod = hour(datetime), 
+         Temperature = TALOC,
+         year = year(datetime),
+         month = month(datetime),
+         day = day(datetime))%>%
+  group_by(year)%>%
+  mutate(hoy = (datetime-min(datetime))/dhours(1),
+         doy = (datetime-min(datetime))/ddays(1),
+         moy = (datetime-min(datetime))/dminutes(1)) %>%
+  ungroup()%>%
+  select(datetime, doy, hoy, moy, hod, Temperature, Trap, year, month, day)
+
+str(broom)
+
+#and make a multiyear stack
+
+broom_stack <- broom %>%
+  split(~year)
+
+```
+
+
+
+## Log-logistic Model (after Bullard et al.)
+
+The Bayesian model is helpful, but we might not necessarily want to force the entire predictive model to be Bayesian. We can also make sure results match those given by a log-logistic model with similar formulation @bullard2026 .
+
+The model has two parts:
+
+1. **Fit** (`llogis_fit()`): a log-logistic fit at each test temperature (Tref), then log10(scale) and shape regressed on temperature. This depends only on the lab data, so it is run **once per species × age**.
+2. **Predict** (`llogis_surv()`): accumulate mortality along a temperature trace. This is the only part that depends on the trace (site, year).
+
+For prediction there are two versions:
+
+- **Constant shape** (`llogis_surv_const()`): fully vectorized. The loop converts current survival into an "equivalent time" `t_star` at the new temperature's scale. With a fixed shape, `t_star / scale` is a damage dose that simply adds up: each time step contributes `dt / scale(T)`. So the loop collapses to `D = cumsum(dt / scale)` and survival `S = 1 / (1 + D^shape)`, the same dose accumulation bayesTLS uses. This gives the loop's result exactly.
+- **Linear shape** (`llogis_surv_linear()`): when shape changes with temperature, the equivalent dose at one shape doesn't carry over to the next, so this one stays a loop.
+
+`llogis.mod()` keeps its original inputs and output, and now calls these pieces.
+
+```{r}
+#| echo: true
+#| warning: false
+
+# ---- 1. Fit: once per species × age (lab data only) ----
+llogis_fit <- function(TDT.dat) {
+  # TDT.dat is current-status (destructive-sampling) data, one row per animal:
+  #   dead at duration t  -> left = NA, right = t   (left-censored: died in (0, t])
+  #   alive at duration t -> left = t,  right = NA  (right-censored: alive past t)
+  stopifnot("TDT.dat needs Tref, left, right" =
+              all(c("Tref", "left", "right") %in% names(TDT.dat)))
+
+  # step 1: log-logistic fit at each Tref (natural-scale estimates), censored likelihood
+  fit_llogis_ic <- function(d) {
+    tryCatch(
+      flexsurvreg(Surv(left, right, type = "interval2") ~ 1, data = d, dist = "llogis"),
+      # fallback if flexsurv's survreg-based starting values fail - happens occasionally! inital values based on median left and right censor intervals
+      error = function(e)
+        flexsurvreg(Surv(left, right, type = "interval2") ~ 1, data = d, dist = "llogis",
+                    inits = c(3, stats::median(c(d$left, d$right), na.rm = TRUE))))
+  }
+  Trefs <- sort(unique(TDT.dat$Tref))
+  fits <- lapply(Trefs, function(j) fit_llogis_ic(TDT.dat[TDT.dat$Tref == j, ]))
+  shape.vec <- sapply(fits, function(m) m$res["shape", "est"])
+  scale.vec <- sapply(fits, function(m) m$res["scale", "est"])
+
+  # step 2: regress shape and log10(scale) on temperature
+  shape.lm <- lm(shape.vec ~ Trefs)
+  scale.lm <- lm(log10(scale.vec) ~ Trefs)
+
+  list(shape.pars    = c(coef(shape.lm)[[2]], coef(shape.lm)[[1]], mean(shape.vec)),  # slope, intercept, constant
+       logscale.pars = c(coef(scale.lm)[[2]], coef(scale.lm)[[1]]),                   # slope, intercept
+       per_Tref      = data.frame(Tref = Trefs, shape = shape.vec, scale = scale.vec))
+}
+
+# ---- 2a. Predict, constant shape: vectorized ----
+llogis_surv_const <- function(fit, Temp, Time) {
+  n     <- length(Time)
+  T_mid <- (Temp[-1] + Temp[-n]) / 2                              # mid-step temperature
+  scale <- 10^(fit$logscale.pars[2] + fit$logscale.pars[1] * T_mid)
+  D     <- c(0, cumsum(diff(Time) / scale))                       # accumulated dose
+  1 / (1 + D^fit$shape.pars[3])                                   # survival
+}
+
+# ---- 2b. Predict, linear shape: loop (each step depends on the last) ----
+llogis_surv_linear <- function(fit, Temp, Time) {
+  # State is kept as log-odds of death, log(F / (1 - F)), not survival. Near S = 1 a
+  # single mild step does < 1e-16 damage, which `1 - damage` rounds back to exactly 1,
+  # so a survival-based loop silently drops it (t_star resets to 0 every step).
+  Trefs <- fit$per_Tref$Tref
+  n <- length(Time)
+  cum.surv <- numeric(n); cum.surv[1] <- 1
+  lodds <- -Inf                                  # F = 0 at the start
+  for (i in 2:n) {
+    T_mid   <- mean(c(Temp[i], Temp[i - 1]))
+    dt      <- Time[i] - Time[i - 1]
+    scale_i <- 10^(fit$logscale.pars[2] + fit$logscale.pars[1] * T_mid)
+    T_shape <- min(max(T_mid, min(Trefs)), max(Trefs))   # don't extrapolate shape beyond tested temperatures
+    shape_i <- fit$shape.pars[2] + fit$shape.pars[1] * T_shape
+    if (shape_i <= 0) stop("Predicted shape <= 0 at T = ", round(T_mid, 2),
+                           " (extrapolating beyond the tested Tref range?)")
+
+    # log-logistic: F / (1 - F) = (t / scale)^shape
+    t_star <- scale_i * exp(lodds / shape_i)          # equivalent time already accrued
+    lodds  <- shape_i * log((t_star + dt) / scale_i)  # after this step
+    cum.surv[i] <- 1 / (1 + exp(lodds))               # S = 1 - F
+  }
+  cum.surv
+}
+
+llogis_surv <- function(fit, Temp, Time, shape = c("constant", "linear")) {
+  shape <- match.arg(shape)
+  stopifnot(!anyNA(Temp), !anyNA(Time), all(diff(Time) > 0))
+  if (shape == "constant") llogis_surv_const(fit, Temp, Time)
+  else llogis_surv_linear(fit, Temp, Time)
+}
+
+# ---- Wrapper: same inputs and output as before (fit + predict in one call) ----
+llogis.mod <- function(TDT.dat,
+                       temp.dat,
+                       shape = c("linear", "constant"), #let k vary with temp?
+                       temp_col = "Temperature", #name of col for temp
+                       time_col = "Time_min") { #name of col for time
+  shape <- match.arg(shape)
+  stopifnot("temp.dat is missing the temperature/time columns" =
+              all(c(temp_col, time_col) %in% names(temp.dat)))
+  Time <- temp.dat[[time_col]]
+
+  fit      <- llogis_fit(TDT.dat)
+  cum.surv <- llogis_surv(fit, temp.dat[[temp_col]], Time, shape = shape)
+
+  n       <- length(Time)
+  below   <- which(cum.surv < 0.5)
+  med.tdt <- if (length(below)) Time[below[1]] else NA_real_
+  dS      <- -diff(cum.surv)
+  expected.tdt <- mean(c(sum(dS * Time[-1]), sum(dS * Time[-n])))
+
+  c(list(med.tdt = med.tdt, expected.tdt = expected.tdt, cum.surv = cum.surv), fit)
+}
+
+```
+
+```{r}
+#| eval: false
+#| include: false
+# ---- OLD single-function version, kept for reference ----
+llogis.mod.old <- function(TDT.dat, temp.dat, shape = c("linear", "constant"),
+                           temp_col = "Temperature", time_col = "Time_min") {
+  shape <- match.arg(shape)
+  Temp <- temp.dat[[temp_col]]
+  Time <- temp.dat[[time_col]]
+  stopifnot(!anyNA(Temp), !anyNA(Time), all(diff(Time) > 0))
+
+  # ---- step 1: log-logistic fit at each Tref (natural-scale estimates) ----
+  # Censored likelihood
+  fit_llogis_ic <- function(d) {
+    tryCatch(
+      flexsurvreg(Surv(left, right, type = "interval2") ~ 1, data = d, dist = "llogis"),
+      # fallback if flexsurv's survreg-based starting values fail - happens occasionally! inital values based on median left and right censor intervals
+      error = function(e)
+        flexsurvreg(Surv(left, right, type = "interval2") ~ 1, data = d, dist = "llogis",
+                    inits = c(3, stats::median(c(d$left, d$right), na.rm = TRUE))))
+  }
+  Trefs <- sort(unique(TDT.dat$Tref))
+  fits <- lapply(Trefs, function(j) fit_llogis_ic(TDT.dat[TDT.dat$Tref == j, ]))
+  shape.vec <- sapply(fits, function(m) m$res["shape", "est"])
+  scale.vec <- sapply(fits, function(m) m$res["scale", "est"])
+  
+  # ---- step 2: regress shape and log10(scale) on temperature ----
+  shape.lm   <- lm(shape.vec ~ Trefs)
+  scale.lm   <- lm(log10(scale.vec) ~ Trefs)
+  cons.shape <- mean(shape.vec)
+  
+  # ---- step 3: accumulate mortality along the temperature trace ----
+  n <- length(Time)
+  cum.surv <- numeric(n); cum.surv[1] <- 1
+  for (i in 2:n) {
+    T_mid   <- mean(c(Temp[i], Temp[i - 1]))
+    dt      <- Time[i] - Time[i - 1]
+    scale_i <- 10^(coef(scale.lm)[[1]] + coef(scale.lm)[[2]] * T_mid)
+    T_shape <- min(max(T_mid, min(Trefs)), max(Trefs))   # don't extrapolate shape beyond tested temperatures
+    
+    shape_i <- if (shape == "linear") {
+      coef(shape.lm)[[1]] + coef(shape.lm)[[2]] * T_shape
+    } else cons.shape
+    if (shape_i <= 0) stop("Predicted shape <= 0 at T = ", round(T_mid, 2),
+                           " (extrapolating beyond the tested Tref range?)")
+    
+    F_prev <- 1 - cum.surv[i - 1]
+    t_star <- scale_i * (F_prev / (1 - F_prev))^(1 / shape_i)   # equivalent time already accrued
+    cum.surv[i] <- max(0, cum.surv[i - 1] -
+                         (pllogis(t_star + dt, shape_i, scale_i) - pllogis(t_star, shape_i, scale_i)))
+  }
+  
+  below   <- which(cum.surv < 0.5)
+  med.tdt <- if (length(below)) Time[below[1]] else NA_real_
+  dS      <- -diff(cum.surv)
+  expected.tdt <- mean(c(sum(dS * Time[-1]), sum(dS * Time[-n])))
+  
+  list(med.tdt       = med.tdt,
+       expected.tdt  = expected.tdt,
+       cum.surv      = cum.surv,
+       shape.pars    = c(coef(shape.lm)[[2]], coef(shape.lm)[[1]], cons.shape),
+       logscale.pars = c(coef(scale.lm)[[2]], coef(scale.lm)[[1]]),
+       per_Tref      = data.frame(Tref = Trefs, shape = shape.vec, scale = scale.vec))
+}
+
+```
+
+## Prep TDT data for Log-logistic
+
+First, we need to put the aphid TDT data into one row per individual. In @li2023 each exposure duration is a separate vial scored once (destructive sampling), so we never observe *when* an aphid died, only whether it was dead or alive at the end of its exposure. These are current-status data: a dead aphid is **left-censored** (it died at some point in (0, t\]) and a survivor is **right-censored** (still alive at t). Coding deaths as exact event times at t, or as interval-censored from the previous sampling time, shifts the fitted curves to longer durations and makes them too steep.
+
+```{r}
+#| echo: false
+#| warning: false
+
+
+aphid_std_log <- aphid_std%>%
+  mutate(species_age = paste0(species,"_",age)) %>%
+  rename('Tref' = temp)
+
+aphid_cs <- aphid_std_log %>%
+  dplyr::filter(duration_min > 0) %>%
+  mutate(group_id = row_number()) %>%            # keeps track of which vial each animal came from
+  select(species, age, branch, species_age, Tref, temp_c,
+         duration_min, group_id, n_dead, n_surv) %>%
+  pivot_longer(c(n_dead, n_surv), names_to = "outcome", values_to = "n") %>%
+  uncount(n) %>%                                  # one row per individual
+  mutate(left  = if_else(outcome == "n_dead", NA_real_, duration_min),  # dead: died in (0, t]
+         right = if_else(outcome == "n_dead", duration_min, NA_real_)) %>%  # alive: survived past t
+  select(-outcome) %>%
+  arrange(species_age, branch, Tref, duration_min)
+
+
+species_age <- unique(aphid_cs$species_age)
+sa_levels <- sort(unique(aphid_cs$species_age))
+
+
+```
+
+## Apply the log-logistic model across species-age and years
+
+The flexsurv fits are the slow part, and they don't depend on the year, so we fit once per species × age (9 fits). Survival is then computed for every year and species × age in a single grouped `mutate()`. With constant shape that is a vectorized `cumsum()`, so no parallel workers are needed.
+
+```{r}
+#| echo: false
+#| warning: false
+
+# lab data per species × age
+sa_data <- purrr::map(purrr::set_names(sa_levels), \(sa)
+  aphid_cs %>%
+    dplyr::filter(species_age == sa, branch == "heat") %>%
+    dplyr::select(Tref, left, right))
+
+# 1. fit once per species × age
+ll_tdt <- purrr::map(sa_data, llogis_fit, .progress = "Fitting species × age")
+
+# 2. survival for every year × species × age (trace restarts each calendar year)
+log_log_cummort_years <- broom %>%
+  filter(!is.na(Temperature)) %>%
+  arrange(datetime) %>%
+  tidyr::crossing(species_age = names(ll_tdt)) %>%     # one copy of the trace per species × age
+  group_by(species_age, year) %>%
+  mutate(cum_surv = llogis_surv(ll_tdt[[species_age[1]]], Temperature, moy,
+                                shape = "constant")) %>%
+  ungroup()
+
+# per year summaries: time (min) to 50% survival, final survival
+ll_summary_years <- log_log_cummort_years %>%
+  summarise(med_tdt    = moy[which(cum_surv < 0.5)[1]],
+            final_surv = last(cum_surv),
+            .by = c(species_age, year))
+```
+
+```{r}
+#| eval: false
+#| include: false
+# ---- OLD parallel version (fits every species × age again for every year), kept for reference ----
+plan(multisession, workers = min(availableCores()-2))
+
+ll_fits_years <- furrr::future_map(broom_stack, \(trace)
+  purrr::map(sa_data, \(d) llogis.mod(d, trace, shape = "constant")),
+  .options = furrr::furrr_options(seed = TRUE, packages = "flexsurv"))
+
+plan(sequential)
+
+log_log_cummort_years <- purrr::imap(ll_fits_years, \(fits, yr)
+  purrr::imap(fits, \(fit, sa)
+    dplyr::mutate(broom_stack[[yr]], species_age = sa, cum_surv = fit$cum.surv)) |>
+    purrr::list_rbind()) |>
+  purrr::list_rbind()
+```
+
+```{r}
+ggplot(data=log_log_cummort_years,aes(x=doy,y=cum_surv,group=year,color=year)) + 
+  geom_line()+
+  facet_wrap(.~species_age)
+
+ggplot(data = ll_summary_years,aes(x=year,y=final_surv,group=species_age,color=species_age)) + 
+  geom_line()+
+  geom_point()+
+  facet_wrap(.~species_age)
+
+
+
+```
+

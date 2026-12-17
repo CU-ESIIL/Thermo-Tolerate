@@ -29,10 +29,10 @@ library(zoo)
 #Dryad data: http://doi.org/10.5061/dryad.q2070 
 #English grain aphid, Sitobion avenae
 
-adat2.dt<- read.csv("3_theory/data/Zhaoetal2014/Zhaoetal2014_devtime.csv")
-adat2.p<- read.csv("3_theory/data/Zhaoetal2014/Zhaoetal2014_AdPerf.csv")
-adat2.lt<- read.csv("3_theory/data/Zhaoetal2014/Zhaoetal2014_LifeTable.csv")
-adat2.sur<- read.csv("3_theory/data/Zhaoetal2014/Zhaoetal2014_SurvNymph.csv")
+adat2.dt<- read.csv("data/Zhaoetal2014/Zhaoetal2014_devtime.csv")
+adat2.p<- read.csv("data/Zhaoetal2014/Zhaoetal2014_AdPerf.csv")
+adat2.lt<- read.csv("data/Zhaoetal2014/Zhaoetal2014_LifeTable.csv")
+adat2.sur<- read.csv("data/Zhaoetal2014/Zhaoetal2014_SurvNymph.csv")
 #could add survival but format unclear
 #----
 #construct temperatures
@@ -579,8 +579,8 @@ PerfDat<- PerfDat[which(!is.na(PerfDat$value)),]
 write.csv(temps.all, "processed_data/TempTimeSeries.csv")
 write.csv(PerfDat, "processed_data/PerformanceData.csv")
 
-temps.all <-read.csv("3_theory/data/buckley_data/TempTimeSeries.csv")
-PerfDat <- read.csv("3_theory/data/buckley_data/PerformanceData.csv")
+temps.all <-read.csv("data/buckley_data/TempTimeSeries.csv")
+PerfDat <- read.csv("data/buckley_data/PerformanceData.csv")
 
 #plot temperatures for seven days
 ggplot(data=temps.all[which(temps.all$time<169),], aes(x=time, y =temp, color=treatment))+geom_line()+facet_wrap(.~expt)

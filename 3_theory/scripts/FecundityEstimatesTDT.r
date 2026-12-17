@@ -14,11 +14,11 @@ library(flexsurv)
 library(survival)
 
 #read in data and output
-temps.all <-read.csv("3_theory/data/buckley_data/TempTimeSeries.csv")
-PerfDat <- read.csv("3_theory/data/buckley_data/PerformanceData.csv")
+temps.all <-read.csv("data/buckley_data/TempTimeSeries.csv")
+PerfDat <- read.csv("data/buckley_data/PerformanceData.csv")
 
 #TDT Data from Li et al. 2023
-aphid<-read.table("3_theory/data/buckley_data/surv_Lietal.txt", header = T)
+aphid<-read.table("data/buckley_data/surv_Lietal.txt", header = T)
 aphid<-aphid%>%mutate(dur_h=dur/60)%>%within(.,spec<-factor(spec,levels = c("MD","SA","RP")),age<-factor(age,levels=c("2","6","12")))
 
 #rename treatment in expt 3
@@ -219,7 +219,7 @@ TDT.dat <- aphid_sub %>%
   group_by(temp, rep) %>%
   group_modify(~ expand_to_individual(.x)) %>%
   ungroup() %>%
-  rename(Tref = temp) %>%
+  dplyr::rename(Tref = temp) %>%
   dplyr::select(Tref, time, event)
 
 #subset to warm temperatures?
